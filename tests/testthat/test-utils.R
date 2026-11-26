@@ -8,7 +8,7 @@ testthat::test_that("make_c_call", {
 testthat::describe("sanitize_id", {
   testthat::it("should replace dots with `_` when id is otherwise valid", {
     id <- "a.b"
-    ns <- teal.slice:::NS("app")
+    ns <- shiny::NS("app")
     testthat::expect_identical(
       ns(id),
       paste0("app-h", substr(rlang::hash(id), 1, 4), "_a_b")
@@ -17,7 +17,7 @@ testthat::describe("sanitize_id", {
 
   testthat::it("should take vector input", {
     id <- c("a.b", "a", "b", " c")
-    ns <- teal.slice:::NS("app")
+    ns <- shiny::NS("app")
     testthat::expect_identical(
       ns(id),
       c(
@@ -31,7 +31,7 @@ testthat::describe("sanitize_id", {
 
   testthat::it("should allow for integer input", {
     id <- c(1L, 2L, 3L)
-    ns <- teal.slice:::NS("app")
+    ns <- shiny::NS("app")
     testthat::expect_identical(
       ns(id),
       c("app-1", "app-2", "app-3")
@@ -40,7 +40,7 @@ testthat::describe("sanitize_id", {
 
   testthat::it("should replace non-ASCII characters in middle of id with `_`", {
     id <- "a$b"
-    ns <- teal.slice:::NS("app")
+    ns <- shiny::NS("app")
     testthat::expect_identical(
       ns(id),
       paste0("app-h", substr(rlang::hash(id), 1, 4), "_a_b")
@@ -65,7 +65,7 @@ testthat::describe("sanitize_id", {
   testthat::it("should replace all quotes characters with `_`", {
     id <- " a.b.c\"d`e'j"
     testthat::expect_identical(
-      teal.slice:::NS("app", id),
+      shiny::NS("app", id),
       paste0("app-h", substr(rlang::hash(id), 1, 4), "__a_b_c_d_e_j")
     )
   })
@@ -73,7 +73,7 @@ testthat::describe("sanitize_id", {
   testthat::it("should replace all escape characters from JQuery selectors", {
     forbidden <- " !\"#$%&'()*+,./:;<=>?@[\\]^`{|}~]"
     testthat::expect_identical(
-      teal.slice:::NS("app", forbidden),
+      shiny::NS("app", forbidden),
       paste0(
         "app-h",
         substr(rlang::hash(forbidden), 1, 4),
@@ -85,7 +85,7 @@ testthat::describe("sanitize_id", {
   testthat::it("should replace UTF characters outside the allowed range", {
     id <- "\U41\U05E\U30\U5F\U7A\U1F4AA" # "A:circumflex_accent:0_z:flexed_biceps:
     testthat::expect_identical(
-      teal.slice:::NS("app", id),
+      shiny::NS("app", id),
       paste0(
         "app-h",
         substr(rlang::hash(id), 1, 4),
