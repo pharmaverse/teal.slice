@@ -112,7 +112,7 @@ or on their experiments, which are stored in the \code{experimentList} slot.
 For filters referring to \code{colData} no extra arguments are needed.
 If a filter state is created for an experiment, that experiment name must be specified in the \code{experiment} argument.
 Furthermore, to specify filter for an \code{SummarizedExperiment} one must also set \code{arg}
-(\code{"subset"}  or \code{"select"}, arguments in the \code{\link[=subset]{subset()}} function for \code{SummarizedExperiment})
+(\code{"subset"}  or \code{"select"}, arguments in the \link[base:subset]{subset()} function for \code{SummarizedExperiment})
 in order to determine whether the filter refers to the \code{SE}'s \code{rowData} or \code{colData}.
 }
 
