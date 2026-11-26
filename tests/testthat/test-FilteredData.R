@@ -1314,3 +1314,23 @@ testthat::test_that("ui_available_filters renders the expected structural elemen
   testthat::expect_match(ui_html, 'id="test-checkbox"', fixed = TRUE)
   testthat::expect_match(ui_html, 'id="test-show".*available-menu')
 })
+
+
+test_that("Order of filters is respected", {
+  fd <- init_filtered_data(list(i = iris))
+  filter1 <- teal_slices(
+    teal_slice("i", "Species", selected = c("virginica", "versicolor"))
+  )
+  filter2 <- teal_slices(
+    teal_slice("i", "Species", selected = c("versicolor", "virginica"))
+  )
+
+  fd$set_filter_state(filter1)
+  order1 <- isolate(fd$get_call("i"))$filter
+  overview1 <- isolate(fd$get_filter_overview("i"))
+  fd$set_filter_state(filter2)
+  order2 <- isolate(fd$get_call("i"))$filter
+  overview2 <- isolate(fd$get_filter_overview("i"))
+  expect_true(identical(overview1, overview2))
+  expect_false(identical(order1, order2))
+})
