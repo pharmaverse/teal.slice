@@ -3,6 +3,7 @@
 ### Bug fixes
 
 * Fixed placement of add filter button to avoid conflicting with sidebar resizing (#694).
+* Fixed the filter call of `ChoicesFilterState` when no value is selected: numeric, `Date` and `POSIXct`/`POSIXlt` values keep their class, and with limited `choices` all values are excluded, so the filtered data is empty (#706).
 
 ### Miscellaneous
 
