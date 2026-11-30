@@ -3,6 +3,7 @@
 ### Bug fixes
 
 * Fixed placement of add filter button to avoid conflicting with sidebar resizing (#694).
+* Fixed the filter state changing without user interaction (#577).
 
 ### Miscellaneous
 
