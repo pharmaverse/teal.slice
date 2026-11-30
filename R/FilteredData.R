@@ -202,7 +202,7 @@ FilteredData <- R6::R6Class( # nolint
       private$available_teal_slices
     },
 
-    # datasets methods ----
+    ## datasets methods ----
 
     #' @description
     #' Gets a `call` to filter the dataset according to the filter state.
@@ -349,7 +349,7 @@ FilteredData <- R6::R6Class( # nolint
       invisible(self)
     },
 
-    # Functions useful for restoring from another dataset ----
+    ## Functions useful for restoring from another dataset ----
 
     #' @description
     #' Gets states of all contained `FilterState` objects.
@@ -469,7 +469,7 @@ FilteredData <- R6::R6Class( # nolint
     },
 
 
-    # shiny modules -----
+    ## shiny modules -----
 
     #' @description
     #' top-level `shiny` module for the filter panel in the `teal` app.
@@ -835,11 +835,11 @@ FilteredData <- R6::R6Class( # nolint
     }
   ),
 
-  # private members ----
+  # private ----
   private = list(
     # selectively hide / show to only show `active_datanames` out of all datanames
 
-    # private attributes ----
+    ## private attributes ----
     filtered_datasets = list(),
 
     # activate/deactivate filter panel
@@ -857,7 +857,7 @@ FilteredData <- R6::R6Class( # nolint
     # observers and inputs list
     session_bindings = list(),
 
-    # private methods ----
+    ## private methods ----
 
     # @description
     # Gets `FilteredDataset` object which contains all information
