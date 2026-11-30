@@ -438,13 +438,13 @@ FilterState <- R6::R6Class( # nolint
       })
     },
 
-    #' @description
-    #' Sets `value` in `private$teal_slice$keep_na`.
-    #'
-    #' @param value (`logical(1)`)
-    #'   corresponding to the state of a checkbox input in the `shiny` interface.
-    #'
-    #' @return `NULL`, invisibly.
+    # @description
+    # Sets `value` in `private$teal_slice$keep_na`.
+    #
+    # @param value (`logical(1)`)
+    #   corresponding to the state of a checkbox input in the `shiny` interface.
+    #
+    # @return `NULL`, invisibly.
     set_keep_na = function(value) {
       isolate({
         checkmate::assert_flag(value)
@@ -456,13 +456,13 @@ FilterState <- R6::R6Class( # nolint
       })
     },
 
-    #' @description
-    #' Sets `value` in `private$teal_slice$keep_inf`.
-    #'
-    #' @param value (`logical(1)`)
-    #'   corresponding to the state of a checkbox input in the `shiny` interface.
-    #'
-    #' @return `NULL`, invisibly.
+    # @description
+    # Sets `value` in `private$teal_slice$keep_inf`.
+    #
+    # @param value (`logical(1)`)
+    #   corresponding to the state of a checkbox input in the `shiny` interface.
+    #
+    # @return `NULL`, invisibly.
     set_keep_inf = function(value) {
       isolate({
         if (!identical(value, private$teal_slice$keep_inf)) {
