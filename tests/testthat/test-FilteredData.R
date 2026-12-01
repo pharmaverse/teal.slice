@@ -550,6 +550,26 @@ testthat::test_that("get_filter_overview return counts based on reactive filteri
   )
 })
 
+testthat::test_that("get_filter_overview keeps unfiltered counts of child after ancestor filter change", {
+  jk <- teal.data::join_keys(teal.data::join_key("parent", "child", c("id" = "id")))
+  iris2 <- transform(iris, id = seq_len(nrow(iris)))
+  filtered_data <- FilteredData$new(
+    list(child = head(iris2), parent = head(iris2)),
+    join_keys = jk
+  )
+  testthat::expect_equal(
+    shiny::isolate(filtered_data$get_filter_overview("child")),
+    data.frame(dataname = "child", obs = 6, obs_filtered = 6, subjects = 6, subjects_filtered = 6)
+  )
+  filtered_data$set_filter_state(
+    teal_slices(teal_slice(dataname = "parent", varname = "id", selected = c(1, 2)))
+  )
+  testthat::expect_equal(
+    shiny::isolate(filtered_data$get_filter_overview("child")),
+    data.frame(dataname = "child", obs = 6, obs_filtered = 2, subjects = 6, subjects_filtered = 2)
+  )
+})
+
 testthat::describe("srv_overview", {
   it("srv_overview produces table with filtered counts of non-relational datasets", {
     filtered_data <- init_filtered_data(x = list(iris = iris, mtcars = mtcars))

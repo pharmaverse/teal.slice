@@ -182,6 +182,26 @@ testthat::test_that("get_filter_overview returns overview matrix for MAEFiltered
   )
 })
 
+testthat::test_that("get_filter_overview counts experiment subjects of the unfiltered data only once", {
+  testthat::skip_if_not_installed("MultiAssayExperiment")
+  utils::data(miniACC, package = "MultiAssayExperiment")
+  filtered_dataset <- MAEFilteredDataset$new(dataset = miniACC, dataname = "miniACC")
+  count_experiment_subjects <- .count_experiment_subjects
+  n_calls <- 0L
+  testthat::with_mocked_bindings(
+    .count_experiment_subjects = function(mae, experiment) {
+      n_calls <<- n_calls + 1L
+      count_experiment_subjects(mae, experiment)
+    },
+    {
+      shiny::isolate(filtered_dataset$get_filter_overview())
+      shiny::isolate(filtered_dataset$get_filter_overview())
+    }
+  )
+  # first call: unfiltered and filtered data per experiment; second call: only filtered data per experiment
+  testthat::expect_identical(n_calls, 3L * length(miniACC))
+})
+
 testthat::test_that(
   "MAEFilteredDataset$set_filter_state sets filters in `FilterStates` specified by `teal_slices",
   code = {
