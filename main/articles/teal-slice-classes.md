@@ -308,7 +308,7 @@ scenario:
     that the
     [`dplyr::filter`](https://dplyr.tidyverse.org/reference/filter.html)
     call for `ADTTE` is followed by a
-    [`dplyr::inner_join`](https://dplyr.tidyverse.org/reference/mutate-joins.html)
+    [`dplyr::semi_join`](https://dplyr.tidyverse.org/reference/filter-joins.html)
     call to merge the filtering result with the parent data set (`ADSL`)
     so that key columns remain consistent. Note that this is only done
     when `join_keys` is specified - otherwise `ADTTE` would be treated
