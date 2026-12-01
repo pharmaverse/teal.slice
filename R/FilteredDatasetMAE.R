@@ -219,7 +219,7 @@ MAEFilteredDataset <- R6::R6Class( # nolint
       # Unfiltered data never changes, so its counts are computed only once (on the first call)
       if (is.null(private$unfiltered_overview)) {
         private$unfiltered_overview <- list(
-          subjects = SummarizedExperiment::ncol(data),
+          subjects = nrow(SummarizedExperiment::colData(data)),
           obs = sapply(experiment_names, function(x) nrow(data[[x]]), simplify = FALSE),
           experiment_subjects = sapply(
             experiment_names,
