@@ -1,5 +1,9 @@
 # teal.slice 0.8.2.9004
 
+### Enhancements
+
+* The filter overview computes the unfiltered observation and subject counts once per dataset (#700).
+
 ### Bug fixes
 
 * Fixed column type changes and row duplication in filtered child datasets caused by the join with the parent (#527).
