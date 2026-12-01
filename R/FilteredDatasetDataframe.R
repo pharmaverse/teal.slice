@@ -100,8 +100,15 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
           } else {
             filter_call <- super$get_call(sid)
             if (!isTRUE(join_mask)) {
-              env[[".teal_slice_join_mask"]] <- join_mask
-              filter_call <- private$add_join_mask(filter_call)
+              if (is.null(filter_call)) {
+                # `dplyr::semi_join` returns `dplyr_row_slice(x, <positions of the matched rows>)`.
+                # Integer positions slice faster than a logical mask.
+                env[[dataname]] <- dplyr::dplyr_row_slice(private$dataset, which(join_mask))
+              } else {
+                # The rows kept by the join are added as one more condition of the filter call.
+                env[[".teal_slice_join_mask"]] <- join_mask
+                filter_call <- private$add_join_mask(filter_call)
+              }
             }
           }
           eval_expr_with_msg(filter_call, env)
@@ -150,48 +157,8 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
     #' @return Either a `list` of length 1 containing a filter `call`, or `NULL`.
     get_call = function(sid = "") {
       filter_call <- super$get_call(sid)
-      dataname <- private$dataname
-      parent_dataname <- private$parent_name
-
-      if (!identical(parent_dataname, character(0))) {
-        join_keys <- private$join_keys
-        parent_keys <- unname(join_keys)
-        dataset_keys <- names(join_keys)
-
-        y_arg <- if (length(parent_keys) == 0L) {
-          parent_dataname
-        } else {
-          sprintf(
-            "%s[, c(%s), drop = FALSE]",
-            parent_dataname,
-            toString(dQuote(parent_keys, q = FALSE))
-          )
-        }
-
-        more_args <- if (length(parent_keys) == 0 || length(dataset_keys) == 0) {
-          list()
-        } else if (identical(parent_keys, dataset_keys)) {
-          list(by = parent_keys)
-        } else {
-          list(by = stats::setNames(parent_keys, dataset_keys))
-        }
-
-        merge_call <- call(
-          "<-",
-          as.name(dataname),
-          as.call(
-            c(
-              str2lang("dplyr::semi_join"),
-              x = as.name(dataname),
-              y = str2lang(y_arg),
-              more_args
-            )
-          )
-        )
-
-        filter_call <- c(filter_call, merge_call)
-      }
-      filter_call
+      merge_call <- private$get_merge_call()
+      c(filter_call, merge_call)
     },
 
     #' @description
@@ -289,6 +256,106 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
   # private fields ----
   private = list(
     parent_name = character(0),
-    join_keys = character(0)
+    join_keys = character(0),
+    join_mask = NULL, # reactive
+
+    # @description
+    # Gets the call joining this dataset with its parent.
+    # @return A `<-` call or `NULL` if the dataset has no parent.
+    get_merge_call = function() {
+      dataname <- private$dataname
+      parent_dataname <- private$parent_name
+      if (identical(parent_dataname, character(0))) {
+        return(NULL)
+      }
+
+      join_keys <- private$join_keys
+      parent_keys <- unname(join_keys)
+      dataset_keys <- names(join_keys)
+
+      y_arg <- if (length(parent_keys) == 0L) {
+        parent_dataname
+      } else {
+        sprintf(
+          "%s[, c(%s), drop = FALSE]",
+          parent_dataname,
+          toString(dQuote(parent_keys, q = FALSE))
+        )
+      }
+
+      more_args <- if (length(parent_keys) == 0 || length(dataset_keys) == 0) {
+        list()
+      } else if (identical(parent_keys, dataset_keys)) {
+        list(by = parent_keys)
+      } else {
+        list(by = stats::setNames(parent_keys, dataset_keys))
+      }
+
+      call(
+        "<-",
+        as.name(dataname),
+        as.call(
+          c(
+            str2lang("dplyr::semi_join"),
+            x = as.name(dataname),
+            y = str2lang(y_arg),
+            more_args
+          )
+        )
+      )
+    },
+
+    # @description
+    # Gets the rows of this dataset kept by the join with the parent.
+    #
+    # The join from `get_merge_call` is evaluated on the key columns only (plus a row index),
+    # so the matching rules are the same as in the code returned by `get_call`.
+    # @param parent_data (`data.frame`) filtered data of the parent.
+    # @return
+    # - `TRUE` if the join keeps this dataset unchanged,
+    # - `logical` vector with one element per row of the dataset otherwise,
+    # - `NULL` if the join cannot be replaced by a mask (grouped data or the join fails).
+    get_join_mask = function(parent_data) {
+      dataset <- private$dataset
+      # Conditions of `dplyr::filter` are evaluated by group: a mask of the whole dataset cannot be used.
+      if (inherits(dataset, c("grouped_df", "rowwise_df"))) {
+        return(NULL)
+      }
+      logger::log_debug("matching keys of dataname: { private$dataname } with parent: { private$parent_name }")
+      tryCatch(
+        {
+          key_cols <- names(private$join_keys)
+          if (length(key_cols) == 0L) {
+            key_cols <- intersect(unname(private$join_keys), colnames(dataset))
+          }
+          row_id <- ".teal_slice_row_id"
+          keys <- dataset[key_cols]
+          keys[[row_id]] <- seq_len(nrow(dataset))
+          env <- new.env(parent = parent.env(globalenv()))
+          env[[private$dataname]] <- keys
+          env[[private$parent_name]] <- parent_data
+          eval(private$get_merge_call(), envir = env)
+          # Index assignment is O(n), faster than `%in%` matching.
+          mask <- logical(nrow(dataset))
+          mask[env[[private$dataname]][[row_id]]] <- TRUE
+          # The join also resets row names which are not automatic, the mask keeps the same behavior.
+          if (all(mask) && .row_names_info(dataset) < 0L) TRUE else mask
+        },
+        error = function(e) NULL
+      )
+    },
+
+    # @description
+    # Adds the rows kept by the join (`.teal_slice_join_mask` in the evaluation environment)
+    # as a condition of the filter call.
+    # `dplyr::filter` evaluates every condition on the whole dataset, so the result is the same
+    # as filtering first and joining afterwards, as in the code returned by `get_call`.
+    # @param filter_call (`list` of `call`s) as returned by `super$get_call()`.
+    # @return `list` of `call`s.
+    add_join_mask = function(filter_call) {
+      # `dataname <- dplyr::filter(dataname, ...)`: the mask matches the rows of the unfiltered dataset.
+      filter_call[[1L]][[3L]] <- as.call(c(as.list(filter_call[[1L]][[3L]]), quote(.env$.teal_slice_join_mask)))
+      filter_call
+    }
   )
 )
