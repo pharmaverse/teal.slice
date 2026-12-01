@@ -78,6 +78,9 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
         private$parent_name <- parent_name
         private$join_keys <- join_keys
 
+        # Keys are matched once per change of the parent and shared by all filter.
+        private$join_mask <- reactive(private$get_join_mask(parent()))
+
         private$data_filtered_fun <- function(sid = "") {
           checkmate::assert_character(sid)
           if (length(sid)) {
@@ -87,8 +90,20 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
           }
           env <- new.env(parent = parent.env(globalenv()))
           env[[dataname]] <- private$dataset
-          env[[parent_name]] <- parent()
-          filter_call <- self$get_call(sid)
+
+          # Check if the dataset is unchanged: no filter in the ancestors
+          join_mask <- private$join_mask()
+          if (is.null(join_mask)) {
+            # The keys could not be matched: evaluate the code as returned by `get_call`.
+            env[[parent_name]] <- parent()
+            filter_call <- self$get_call(sid)
+          } else {
+            filter_call <- super$get_call(sid)
+            if (!isTRUE(join_mask)) {
+              env[[".teal_slice_join_mask"]] <- join_mask
+              filter_call <- private$add_join_mask(filter_call)
+            }
+          }
           eval_expr_with_msg(filter_call, env)
           get(x = dataname, envir = env)
         }
