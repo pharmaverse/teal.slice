@@ -1,5 +1,9 @@
 # teal.slice 0.8.2.9004
 
+### Enhancements
+
+* Faster filtering child datasets: it is calculated once per change of the parent filters instead of at every change of all the child filters (#701).
+
 ### Bug fixes
 
 * Fixed column type changes and row duplication in filtered child datasets caused by the join with the parent (#527).

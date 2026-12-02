@@ -77,21 +77,40 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
 
         private$parent_name <- parent_name
         private$join_keys <- join_keys
+        private$parent <- parent
 
-        private$data_filtered_fun <- function(sid = "") {
-          checkmate::assert_character(sid)
-          if (length(sid)) {
-            logger::log_debug("filtering data dataname: { dataname }, sid: { sid }")
-          } else {
-            logger::log_debug("filtering data dataname: { dataname }")
-          }
+        # Keys are matched once per change of the parent and shared by all filter.
+        private$join_mask <- reactive(private$get_join_mask(parent()))
+      }
+
+      private$data_filtered_fun <- function(sid = "") {
+        checkmate::assert_character(sid)
+        if (length(sid)) {
+          logger::log_debug("filtering data dataname: { dataname }, sid: { sid }")
+        } else {
+          logger::log_debug("filtering data dataname: { dataname }")
+        }
+        # No parent: the join keeps all rows.
+        join_mask <- if (is.null(private$join_mask)) TRUE else private$join_mask()
+        filter_mask <- if (!is.null(join_mask)) private$get_filter_mask(super$get_call(sid), prune = identical(sid, ""))
+        if (is.null(filter_mask)) {
+          # Masks not available: evaluate the code as returned by `get_call`.
           env <- new.env(parent = parent.env(globalenv()))
           env[[dataname]] <- private$dataset
-          env[[parent_name]] <- parent()
-          filter_call <- self$get_call(sid)
-          eval_expr_with_msg(filter_call, env)
-          get(x = dataname, envir = env)
+          if (!is.null(private$parent)) env[[private$parent_name]] <- private$parent()
+          eval_expr_with_msg(self$get_call(sid), env)
+          return(get(x = dataname, envir = env))
         }
+        if (isTRUE(filter_mask) && isTRUE(join_mask)) {
+          return(private$dataset)
+        }
+        keep <- filter_mask & join_mask
+        # `dplyr::filter` and `dplyr::semi_join` reset row names unless they are automatic.
+        if (all(keep) && .row_names_info(private$dataset) < 0L) {
+          return(private$dataset)
+        }
+        # Same slicing as `dplyr::filter` and `dplyr::semi_join`, done once with integer positions.
+        dplyr::dplyr_row_slice(private$dataset, which(keep))
       }
 
       private$add_filter_states(
@@ -135,48 +154,8 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
     #' @return Either a `list` of length 1 containing a filter `call`, or `NULL`.
     get_call = function(sid = "") {
       filter_call <- super$get_call(sid)
-      dataname <- private$dataname
-      parent_dataname <- private$parent_name
-
-      if (!identical(parent_dataname, character(0))) {
-        join_keys <- private$join_keys
-        parent_keys <- unname(join_keys)
-        dataset_keys <- names(join_keys)
-
-        y_arg <- if (length(parent_keys) == 0L) {
-          parent_dataname
-        } else {
-          sprintf(
-            "%s[, c(%s), drop = FALSE]",
-            parent_dataname,
-            toString(dQuote(parent_keys, q = FALSE))
-          )
-        }
-
-        more_args <- if (length(parent_keys) == 0 || length(dataset_keys) == 0) {
-          list()
-        } else if (identical(parent_keys, dataset_keys)) {
-          list(by = parent_keys)
-        } else {
-          list(by = stats::setNames(parent_keys, dataset_keys))
-        }
-
-        merge_call <- call(
-          "<-",
-          as.name(dataname),
-          as.call(
-            c(
-              str2lang("dplyr::semi_join"),
-              x = as.name(dataname),
-              y = str2lang(y_arg),
-              more_args
-            )
-          )
-        )
-
-        filter_call <- c(filter_call, merge_call)
-      }
-      filter_call
+      merge_call <- private$get_merge_call()
+      c(filter_call, merge_call)
     },
 
     #' @description
@@ -274,6 +253,134 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
   # private fields ----
   private = list(
     parent_name = character(0),
-    join_keys = character(0)
+    join_keys = character(0),
+    parent = NULL, # reactive
+    join_mask = NULL, # reactive
+    filter_masks = list(), # rows kept by each filter condition
+
+    # Arguments of the join with the parent: columns of the parent (`y_cols`) and `by` (`NULL` for a natural join).
+    get_join_args = function() {
+      parent_keys <- unname(private$join_keys)
+      dataset_keys <- names(private$join_keys)
+      by <- if (length(parent_keys) == 0 || length(dataset_keys) == 0) {
+        NULL
+      } else if (identical(parent_keys, dataset_keys)) {
+        parent_keys
+      } else {
+        stats::setNames(parent_keys, dataset_keys)
+      }
+      list(y_cols = parent_keys, by = by)
+    },
+
+    # Gets the `<-` call joining this dataset with its parent, `NULL` without parent.
+    get_merge_call = function() {
+      dataname <- private$dataname
+      parent_dataname <- private$parent_name
+      if (identical(parent_dataname, character(0))) {
+        return(NULL)
+      }
+      args <- private$get_join_args()
+
+      y_arg <- if (length(args$y_cols) == 0L) {
+        parent_dataname
+      } else {
+        sprintf(
+          "%s[, c(%s), drop = FALSE]",
+          parent_dataname,
+          toString(dQuote(args$y_cols, q = FALSE))
+        )
+      }
+
+      call(
+        "<-",
+        as.name(dataname),
+        as.call(
+          c(
+            str2lang("dplyr::semi_join"),
+            x = as.name(dataname),
+            y = str2lang(y_arg),
+            if (is.null(args$by)) list() else list(by = args$by)
+          )
+        )
+      )
+    },
+
+    # Rows kept by the join with `parent_data`: `TRUE` (all rows), a logical vector, or `NULL` if not computable.
+    get_join_mask = function(parent_data) {
+      dataset <- private$dataset
+      logger::log_debug("matching keys of dataname: { private$dataname } with parent: { private$parent_name }")
+      tryCatch(
+        {
+          args <- private$get_join_args()
+          key_cols <- names(private$join_keys)
+          if (length(key_cols) == 0L) {
+            key_cols <- intersect(args$y_cols, colnames(dataset))
+          }
+          # Same join as `get_merge_call`, on the key columns and a row index only.
+          keys <- dataset[key_cols]
+          keys[[".teal_slice_row_id"]] <- seq_len(nrow(dataset))
+          y <- if (length(args$y_cols)) parent_data[, args$y_cols, drop = FALSE] else parent_data
+          joined <- if (is.null(args$by)) dplyr::semi_join(keys, y) else dplyr::semi_join(keys, y, by = args$by)
+          mask <- logical(nrow(dataset))
+          mask[joined[[".teal_slice_row_id"]]] <- TRUE
+          if (all(mask) && .row_names_info(dataset) < 0L) TRUE else mask
+        },
+        error = function(e) NULL
+      )
+    },
+
+    # Rows kept by `filter_call`: `TRUE` (no filter), a logical vector, or `NULL` if not computable.
+    get_filter_mask = function(filter_call, prune = FALSE) {
+      if (is.null(filter_call)) {
+        return(TRUE)
+      }
+      rhs <- filter_call[[1L]][[3L]]
+      if (length(filter_call) != 1L || !identical(rhs[[1L]], quote(dplyr::filter))) {
+        return(NULL)
+      }
+      # `dplyr::filter` keeps rows where all conditions are `TRUE`: each condition is cached on its own.
+      conditions <- unlist(lapply(as.list(rhs)[-(1:2)], split_and_conditions))
+      names(conditions) <- vapply(conditions, deparse1, character(1L))
+      new_conditions <- conditions[!names(conditions) %in% names(private$filter_masks)]
+      if (length(new_conditions)) {
+        masks <- private$eval_conditions(new_conditions)
+        if (is.null(masks)) {
+          return(NULL)
+        }
+        private$filter_masks[names(new_conditions)] <- masks
+      }
+      masks <- private$filter_masks[names(conditions)]
+      if (prune) private$filter_masks <- masks
+      Reduce(`&`, masks)
+    },
+
+    # Evaluates conditions as `dplyr::filter` does, without copying rows; `NULL` if one is not a logical vector.
+    eval_conditions = function(conditions) {
+      env <- new.env(parent = parent.env(globalenv()))
+      quosures <- stats::setNames(
+        lapply(conditions, rlang::new_quosure, env = env),
+        sprintf(".teal_slice_condition_%d", seq_along(conditions))
+      )
+      tryCatch(
+        {
+          values <- dplyr::mutate(private$dataset, !!!quosures, .keep = "none")
+          masks <- lapply(names(quosures), function(x) values[[x]])
+          if (!all(vapply(masks, is.logical, logical(1L)))) {
+            return(NULL)
+          }
+          lapply(masks, function(x) x & !is.na(x))
+        },
+        error = function(e) NULL
+      )
+    }
   )
 )
+
+# Splits a condition on its top-level `&` into a list of conditions.
+split_and_conditions <- function(x) {
+  if (is.call(x) && identical(x[[1L]], as.name("&"))) {
+    c(split_and_conditions(x[[2L]]), split_and_conditions(x[[3L]]))
+  } else {
+    list(x)
+  }
+}
