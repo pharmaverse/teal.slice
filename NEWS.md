@@ -1,5 +1,9 @@
 # teal.slice 0.8.2.9004
 
+### Enhancements
+
+* `FilteredData$get_filter_state()` is computed once per change of the filters and reused by all callers (#702).
+
 ### Bug fixes
 
 * Fixed column type changes and row duplication in filtered child datasets caused by the join with the parent (#527).

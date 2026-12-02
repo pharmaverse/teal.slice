@@ -103,6 +103,18 @@ FilteredData <- R6::R6Class( # nolint
     #'
     initialize = function(data_objects, join_keys = teal.data::join_keys()) {
       checkmate::assert_list(data_objects, any.missing = FALSE, min.len = 0, names = "unique")
+      # Bumped when filter attributes or datasets change outside of the state lists.
+      private$filter_state_trigger <- withReactiveDomain(NULL, reactiveVal(0L))
+      private$filter_state <- withReactiveDomain(NULL, reactive({
+        private$filter_state_trigger()
+        states <- unname(lapply(private$filtered_datasets, function(x) x$get_filter_state()))
+        slices <- Filter(Negate(is.null), states)
+        slices <- do.call(c, slices)
+        if (!is.null(slices)) {
+          attr(slices, "allow_add") <- private$allow_add
+        }
+        slices
+      }))
       # unpack data.object from the nested list
       data_objects <- lapply(data_objects, function(dataset) {
         if (is.list(dataset) && "dataset" %in% names(dataset)) {
@@ -332,6 +344,7 @@ FilteredData <- R6::R6Class( # nolint
           join_keys = join_keys
         )
       }
+      private$filter_state_trigger(isolate(private$filter_state_trigger()) + 1L)
 
       invisible(self)
     },
@@ -357,13 +370,7 @@ FilteredData <- R6::R6Class( # nolint
     #' @return A `teal_slices` object.
     #'
     get_filter_state = function() {
-      states <- unname(lapply(private$filtered_datasets, function(x) x$get_filter_state()))
-      slices <- Filter(Negate(is.null), states)
-      slices <- do.call(c, slices)
-      if (!is.null(slices)) {
-        attr(slices, "allow_add") <- private$allow_add
-      }
-      slices
+      private$filter_state()
     },
 
     #' @description
@@ -416,6 +423,7 @@ FilteredData <- R6::R6Class( # nolint
           states <- Filter(function(x) identical(x$dataname, dataname), state)
           private$get_filtered_dataset(dataname)$set_filter_state(states)
         })
+        private$filter_state_trigger(private$filter_state_trigger() + 1L)
 
         invisible(NULL)
       })
@@ -853,6 +861,12 @@ FilteredData <- R6::R6Class( # nolint
 
     # flag specifying whether the user may add filters
     allow_add = TRUE,
+
+    # `reactive` with the `teal_slices` of all datasets, shared by all callers of `get_filter_state`
+    filter_state = NULL,
+
+    # `reactiveVal` invalidating `filter_state`
+    filter_state_trigger = NULL,
 
     # observers and inputs list
     session_bindings = list(),

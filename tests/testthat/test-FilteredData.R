@@ -294,6 +294,70 @@ testthat::test_that("get_filter_state returns `teal_slices` with features identi
   expect_identical_slices(fs, fs_out)
 })
 
+testthat::describe("get_filter_state", {
+  it("is updated when filters are added, removed and cleared", {
+    datasets <- FilteredData$new(list(iris = iris))
+    testthat::expect_length(shiny::isolate(datasets$get_filter_state()), 0L)
+    datasets$set_filter_state(
+      teal_slices(
+        teal_slice(dataname = "iris", varname = "Species"),
+        teal_slice(dataname = "iris", varname = "Sepal.Length")
+      )
+    )
+    testthat::expect_length(shiny::isolate(datasets$get_filter_state()), 2L)
+    datasets$remove_filter_state(teal_slices(teal_slice(dataname = "iris", varname = "Species")))
+    fs <- shiny::isolate(datasets$get_filter_state())
+    testthat::expect_identical(shiny::isolate(vapply(fs, `[[`, character(1L), "varname")), "Sepal.Length")
+    datasets$clear_filter_states()
+    testthat::expect_length(shiny::isolate(datasets$get_filter_state()), 0L)
+  })
+
+  it("is updated when count_type and allow_add are set without filters", {
+    datasets <- FilteredData$new(list(iris = iris))
+    shiny::isolate(datasets$get_filter_state())
+    datasets$set_filter_state(teal_slices(count_type = "all", allow_add = FALSE))
+    fs <- shiny::isolate(datasets$get_filter_state())
+    testthat::expect_identical(attr(fs, "count_type"), "all")
+    testthat::expect_false(attr(fs, "allow_add"))
+  })
+
+  it("includes a dataset added after it was first called", {
+    datasets <- FilteredData$new(list(iris = iris))
+    shiny::isolate(datasets$get_filter_state())
+    datasets$set_dataset(mtcars, "mtcars")
+    fs <- shiny::isolate(datasets$get_filter_state())
+    testthat::expect_named(attr(fs, "include_varnames"), c("iris", "mtcars"))
+  })
+
+  it("returns teal_slices when a non-filterable dataset is first", {
+    datasets <- FilteredData$new(list(letters = letters, iris = iris))
+    fs <- shiny::isolate(datasets$get_filter_state())
+    testthat::expect_s3_class(fs, "teal_slices")
+    testthat::expect_named(attr(fs, "include_varnames"), "iris")
+  })
+
+  it("builds teal_slices only once until filters change", {
+    datasets <- FilteredData$new(list(iris = iris, mtcars = mtcars))
+    teal_slices_orig <- teal_slices
+    n_calls <- 0L
+    testthat::local_mocked_bindings(teal_slices = function(...) {
+      n_calls <<- n_calls + 1L
+      teal_slices_orig(...)
+    })
+    shiny::isolate(datasets$get_filter_state())
+    n_empty <- n_calls
+    shiny::isolate(datasets$get_filter_state())
+    testthat::expect_identical(n_calls, n_empty)
+
+    datasets$set_filter_state(teal_slices_orig(teal_slice(dataname = "iris", varname = "Species")))
+    shiny::isolate(datasets$get_filter_state())
+    testthat::expect_gt(n_calls, n_empty)
+    n_filtered <- n_calls
+    shiny::isolate(datasets$get_filter_state())
+    testthat::expect_identical(n_calls, n_filtered)
+  })
+})
+
 # format ----
 testthat::test_that("format returns properly formatted string representing `teal_slices` with class header", {
   datasets <- FilteredData$new(list(iris = iris, mtcars = mtcars))
