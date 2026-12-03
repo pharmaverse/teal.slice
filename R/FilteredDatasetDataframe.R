@@ -286,7 +286,7 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
 
 #' Count unique subjects
 #'
-#' @param data (`data.frame`)
+#' @param data (`data.frame`) A data.frame with `keys` as column, usually analysis dataset.
 #' @param keys (`character`) names of the columns that identify a subject.
 #' @return `integer(1)` number of unique combinations of `keys` in `data`.
 #' @keywords internal
