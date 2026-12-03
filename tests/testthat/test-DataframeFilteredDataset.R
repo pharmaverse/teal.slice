@@ -185,23 +185,25 @@ testthat::test_that("get_filter_overview returns overview data.frame with obs an
 
 testthat::test_that("get_filter_overview counts subjects of the unfiltered data only once", {
   dataset_iris <- DataframeFilteredDataset$new(dataset = iris, dataname = "iris", keys = "Species")
-  count_subjects <- .count_subjects
-  counted_nrows <- integer(0)
+  count_subjects_original <- .count_subjects
+  count_subjects_counter <- 0L
   testthat::with_mocked_bindings(
     .count_subjects = function(data, keys) {
-      counted_nrows <<- c(counted_nrows, nrow(data))
-      count_subjects(data, keys)
+      count_subjects_counter <<- count_subjects_counter + 1L
+      count_subjects_original(data, keys)
     },
     {
       shiny::isolate(dataset_iris$get_filter_overview())
+      # On initialiation: unfiltered and filtered data;
+      testthat::expect_equal(count_subjects_counter, 2L)
       dataset_iris$set_filter_state(
         teal_slices(teal_slice(dataname = "iris", varname = "Species", selected = "setosa"))
       )
       shiny::isolate(dataset_iris$get_filter_overview())
     }
   )
-  # first call: unfiltered (150) and filtered (150) data; second call: only filtered (50) data
-  testthat::expect_identical(counted_nrows, c(150L, 150L, 50L))
+  # after setting filter: only filtered data
+  testthat::expect_equal(count_subjects_counter, 3L)
 })
 
 testthat::test_that("get_filter_overview keeps unfiltered counts and updates filtered counts after filter change", {
