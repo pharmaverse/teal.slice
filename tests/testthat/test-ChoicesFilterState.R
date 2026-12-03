@@ -707,6 +707,78 @@ testthat::test_that("get_call works for various combinations", {
   )
 })
 
+testthat::test_that("get_call with empty selection excludes all values of a numeric var", {
+  filter_state <- ChoicesFilterState$new(
+    x = nums,
+    slice = teal_slice(dataname = "data", varname = "var", selected = character(0))
+  )
+  filter_call <- shiny::isolate(filter_state$get_call())
+  testthat::expect_identical(filter_call, quote(!var %in% c(1, 2, 3)))
+  testthat::expect_false(any(eval(filter_call, list(var = nums))))
+})
+
+testthat::test_that("get_call with empty selection excludes all values of a date var", {
+  filter_state <- ChoicesFilterState$new(
+    x = dates,
+    slice = teal_slice(dataname = "data", varname = "var", selected = character(0))
+  )
+  filter_call <- shiny::isolate(filter_state$get_call())
+  testthat::expect_identical(
+    filter_call,
+    quote(!var %in% as.Date(c("2000-01-01", "2000-01-02", "2000-01-03")))
+  )
+  testthat::expect_false(any(eval(filter_call, list(var = dates))))
+})
+
+testthat::test_that("get_call with empty selection excludes all values of a posixct var", {
+  filter_state <- ChoicesFilterState$new(
+    x = posixct,
+    slice = teal_slice(dataname = "data", varname = "var", selected = character(0))
+  )
+  filter_call <- shiny::isolate(filter_state$get_call())
+  testthat::expect_identical(
+    filter_call,
+    quote(!var %in% as.POSIXct(c("2000-01-01 12:00:00", "2000-01-01 12:00:01", "2000-01-01 12:00:02"), tz = "GMT"))
+  )
+  testthat::expect_false(any(eval(filter_call, list(var = posixct))))
+})
+
+testthat::test_that("get_call with empty selection excludes all values of a posixlt var", {
+  filter_state <- ChoicesFilterState$new(
+    x = posixlt,
+    slice = teal_slice(dataname = "data", varname = "var", selected = character(0))
+  )
+  filter_call <- shiny::isolate(filter_state$get_call())
+  testthat::expect_identical(
+    filter_call,
+    quote(!var %in% as.POSIXlt(c("2000-01-01 12:00:00", "2000-01-01 12:00:01", "2000-01-01 12:00:02"), tz = "GMT"))
+  )
+  testthat::expect_false(any(eval(filter_call, list(var = posixlt))))
+})
+
+testthat::test_that("get_call with empty selection excludes all values of a character var when choices are limited", {
+  filter_state <- ChoicesFilterState$new(
+    x = chars,
+    slice = teal_slice(dataname = "data", varname = "var", choices = chars[1:2], selected = character(0))
+  )
+  filter_call <- shiny::isolate(filter_state$get_call())
+  testthat::expect_identical(filter_call, quote(!var %in% c("item1", "item2", "item3")))
+  testthat::expect_false(any(eval(filter_call, list(var = chars))))
+})
+
+testthat::test_that("get_call with empty selection excludes all values of a posixct var when choices are limited", {
+  filter_state <- ChoicesFilterState$new(
+    x = posixct,
+    slice = teal_slice(dataname = "data", varname = "var", choices = posixct[1:2], selected = character(0))
+  )
+  filter_call <- shiny::isolate(filter_state$get_call())
+  testthat::expect_identical(
+    filter_call,
+    quote(!var %in% as.POSIXct(c("2000-01-01 12:00:00", "2000-01-01 12:00:01", "2000-01-01 12:00:02"), tz = "GMT"))
+  )
+  testthat::expect_false(any(eval(filter_call, list(var = posixct))))
+})
+
 testthat::test_that("Factor with label attribute displays label in UI", {
   factor_with_label <- factor(c("a", "b", "c", "a", "b"))
   varlabel <- "Category Label"
