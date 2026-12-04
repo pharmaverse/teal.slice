@@ -216,9 +216,22 @@ MAEFilteredDataset <- R6::R6Class( # nolint
       data_filtered <- self$get_dataset(TRUE)
       experiment_names <- names(data)
 
+      # Unfiltered data never changes, so its counts are computed only once (on the first call)
+      if (is.null(private$unfiltered_overview)) {
+        private$unfiltered_overview <- list(
+          subjects = nrow(SummarizedExperiment::colData(data)),
+          obs = sapply(experiment_names, function(x) nrow(data[[x]]), simplify = FALSE),
+          experiment_subjects = sapply(
+            experiment_names,
+            function(x) .count_experiment_subjects(data, data[[x]]),
+            simplify = FALSE
+          )
+        )
+      }
+
       mae_info <- data.frame(
         dataname = private$dataname,
-        subjects = nrow(SummarizedExperiment::colData(data)),
+        subjects = private$unfiltered_overview$subjects,
         subjects_filtered = nrow(SummarizedExperiment::colData(data_filtered()))
       )
 
@@ -227,23 +240,18 @@ MAEFilteredDataset <- R6::R6Class( # nolint
         function(experiment_name) {
           data.frame(
             dataname = sprintf("- %s", experiment_name),
-            obs = nrow(data[[experiment_name]]),
+            obs = private$unfiltered_overview$obs[[experiment_name]],
             obs_filtered = nrow(data_filtered()[[experiment_name]])
           )
         }
       ))
 
-      get_experiment_keys <- function(mae, experiment) {
-        sample_subset <- subset(MultiAssayExperiment::sampleMap(mae), colname %in% colnames(experiment))
-        length(unique(sample_subset$primary))
-      }
-
       experiment_subjects_info <- do.call("rbind", lapply(
         experiment_names,
         function(experiment_name) {
           data.frame(
-            subjects = get_experiment_keys(data, data[[experiment_name]]),
-            subjects_filtered = get_experiment_keys(data_filtered(), data_filtered()[[experiment_name]])
+            subjects = private$unfiltered_overview$experiment_subjects[[experiment_name]],
+            subjects_filtered = .count_experiment_subjects(data_filtered(), data_filtered()[[experiment_name]])
           )
         }
       ))
@@ -253,3 +261,15 @@ MAEFilteredDataset <- R6::R6Class( # nolint
     }
   )
 )
+
+#' Count unique subjects of an experiment
+#'
+#' @param mae (`MultiAssayExperiment`)
+#' @param experiment one experiment of `mae`.
+#' @return `integer(1)` number of unique primary subjects that have samples in `experiment`.
+#' @keywords internal
+#' @noRd
+.count_experiment_subjects <- function(mae, experiment) {
+  sample_map <- MultiAssayExperiment::sampleMap(mae)
+  length(unique(sample_map$primary[sample_map$colname %in% colnames(experiment)]))
+}

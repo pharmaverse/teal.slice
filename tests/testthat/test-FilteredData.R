@@ -32,11 +32,11 @@ testthat::test_that("filtered_data$datanames returns character vector of dataset
 })
 
 testthat::test_that("datanames are ordered topologically from parent to child", {
-  jk <- teal.data::join_keys(teal.data::join_key("parent", "child", c("id" = "id")))
+  join_keys <- teal.data::join_keys(teal.data::join_key("parent", "child", c("id" = "id")))
   iris2 <- transform(iris, id = seq_len(nrow(iris)))
-  filtered_data <- FilteredData$new(list(child = head(iris2), parent = head(iris2)), join_keys = jk)
+  filtered_data <- FilteredData$new(list(child = head(iris2), parent = head(iris2)), join_keys = join_keys)
   testthat::expect_identical(filtered_data$datanames(), c("parent", "child"))
-  filtered_data <- FilteredData$new(list(parent = head(iris2), child = head(iris2)), join_keys = jk)
+  filtered_data <- FilteredData$new(list(parent = head(iris2), child = head(iris2)), join_keys = join_keys)
   testthat::expect_identical(filtered_data$datanames(), c("parent", "child"))
 })
 
@@ -78,9 +78,9 @@ testthat::test_that("set_datasets creates FilteredDataset object linked with par
       get_filtered_datasets = function() private$filtered_datasets
     )
   )
-  jk <- teal.data::join_keys(teal.data::join_key("parent", "child", c("id" = "id")))
+  join_keys <- teal.data::join_keys(teal.data::join_key("parent", "child", c("id" = "id")))
   iris2 <- transform(iris, id = seq_len(nrow(iris)))
-  filtered_data <- test_class$new(data_objects = list(), join_keys = jk)
+  filtered_data <- test_class$new(data_objects = list(), join_keys = join_keys)
   filtered_data$set_dataset(data = head(iris), dataname = "parent")
   filtered_data$set_dataset(data = head(iris), dataname = "child")
   testthat::expect_identical(
@@ -97,8 +97,8 @@ testthat::test_that("get_join_keys returns empty join_keys object", {
 })
 
 testthat::test_that("get_keys returns keys of the dataset specified via join_keys", {
-  jk <- teal.data::join_keys(teal.data::join_key("iris", "iris", "test"))
-  filtered_data <- FilteredData$new(list(iris = head(iris)), join_keys = jk)
+  join_keys <- teal.data::join_keys(teal.data::join_key("iris", "iris", "test"))
+  filtered_data <- FilteredData$new(list(iris = head(iris)), join_keys = join_keys)
   testthat::expect_identical(filtered_data$get_keys("iris"), stats::setNames("test", "test"))
 })
 
@@ -222,14 +222,14 @@ testthat::test_that("get_data returns an object filtered by set filters", {
 })
 
 testthat::test_that("get_data of the child is dependent on the ancestor filter", {
-  jk <- teal.data::join_keys(
+  join_keys <- teal.data::join_keys(
     teal.data::join_key("parent", "child", c("id" = "id")),
     teal.data::join_key("child", "grandchild", c("id" = "id"))
   )
   iris2 <- transform(iris, id = seq_len(nrow(iris)))
   filtered_data <- FilteredData$new(
     list(grandchild = head(iris2), child = head(iris2), parent = head(iris2)),
-    join_keys = jk
+    join_keys = join_keys
   )
   filtered_data$set_filter_state(teal_slices(
     teal_slice(dataname = "parent", varname = "id", selected = c(1, 1), keep_na = FALSE, keep_inf = FALSE)
@@ -242,7 +242,7 @@ testthat::test_that("get_data of the child is dependent on the ancestor filter",
 })
 
 testthat::test_that("get_data of the child is dependent on the ancestor filter (mismatched columns)", {
-  jk <- teal.data::join_keys(
+  join_keys <- teal.data::join_keys(
     teal.data::join_key("parent", "child", c("pk" = "id")),
     teal.data::join_key("child", "grandchild", c("id" = "id"))
   )
@@ -250,7 +250,7 @@ testthat::test_that("get_data of the child is dependent on the ancestor filter (
   iris_parent <- dplyr::rename(iris2, pk = "id")
   filtered_data <- FilteredData$new(
     list(grandchild = head(iris2), child = head(iris2), parent = head(iris_parent)),
-    join_keys = jk
+    join_keys = join_keys
   )
   filtered_data$set_filter_state(teal_slices(
     teal_slice(dataname = "parent", varname = "pk", selected = c(1, 1), keep_na = FALSE, keep_inf = FALSE)
@@ -526,14 +526,14 @@ testthat::test_that("get_filter_overview returns overview data.frame with filter
 })
 
 testthat::test_that("get_filter_overview return counts based on reactive filtering by ancestors", {
-  jk <- teal.data::join_keys(
+  join_keys <- teal.data::join_keys(
     teal.data::join_key("parent", "child", c("id" = "id")),
     teal.data::join_key("child", "grandchild", c("id" = "id"))
   )
   iris2 <- transform(iris, id = seq_len(nrow(iris)))
   filtered_data <- FilteredData$new(
     list(grandchild = head(iris2), child = head(iris2), parent = head(iris2)),
-    join_keys = jk
+    join_keys = join_keys
   )
   filtered_data$set_filter_state(
     teal_slices(teal_slice(dataname = "parent", varname = "id", selected = c(1, 2)))
@@ -547,6 +547,31 @@ testthat::test_that("get_filter_overview return counts based on reactive filteri
       subjects = c(6, NA),
       subjects_filtered = c(2, NA)
     )
+  )
+})
+
+testthat::test_that("get_filter_overview keeps unfiltered counts of child after ancestor filter change", {
+  join_keys_datasets <- teal.data::join_keys(teal.data::join_key("parent", "child", c("id" = "id")))
+  iris2 <- transform(iris, id = seq_len(nrow(iris)))
+  filtered_data <- FilteredData$new(
+    list(child = head(iris2), parent = head(iris2)),
+    join_keys = join_keys_datasets
+  )
+  numbers_dataframe <- data.frame(dataname = "child", obs = 6, obs_filtered = 6, subjects = 6, subjects_filtered = 6)
+  testthat::expect_equal(
+    shiny::isolate(filtered_data$get_filter_overview("child")),
+    numbers_dataframe
+  )
+  filtered_data$set_filter_state(
+    teal_slices(teal_slice(dataname = "parent", varname = "id", selected = c(1, 2)))
+  )
+  numbers_filtered_dataframe <- data.frame(
+    dataname = "child", obs = 6,
+    obs_filtered = 2, subjects = 6, subjects_filtered = 2
+  )
+  testthat::expect_equal(
+    shiny::isolate(filtered_data$get_filter_overview("child")),
+    numbers_filtered_dataframe
   )
 })
 

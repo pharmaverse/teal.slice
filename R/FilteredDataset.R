@@ -462,6 +462,7 @@ FilteredDataset <- R6::R6Class( # nolint
     dataname = character(0),
     keys = character(0),
     label = character(0),
+    unfiltered_overview = NULL,
     session_bindings = list(),
 
     # Adds `FilterStates` to the `private$filter_states`.
