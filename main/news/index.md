@@ -2,6 +2,12 @@
 
 ## teal.slice 0.8.2.9004
 
+#### Enhancements
+
+- The filter overview computes the unfiltered observation and subject
+  counts once per dataset
+  ([\#700](https://github.com/pharmaverse/teal.slice/issues/700)).
+
 #### Bug fixes
 
 - Fixed column type changes and row duplication in filtered child
@@ -10,6 +16,11 @@
 - Fixed placement of add filter button to avoid conflicting with sidebar
   resizing
   ([\#694](https://github.com/pharmaverse/teal.slice/issues/694)).
+- Fixed the filter call of `ChoicesFilterState` when no value is
+  selected: numeric, `Date` and `POSIXct`/`POSIXlt` values keep their
+  class, and with limited `choices` all values are excluded, so the
+  filtered data is empty
+  ([\#706](https://github.com/pharmaverse/teal.slice/issues/706)).
 
 #### Miscellaneous
 

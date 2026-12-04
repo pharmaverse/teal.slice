@@ -144,8 +144,8 @@ filter_state <- DatetimeFilterState$new(
   extract_type = character(0)
 )
 isolate(filter_state$get_call())
-#> is.na(x) | x >= as.POSIXct("2026-12-01 11:49:50", tz = "Etc/UTC") & 
-#>     x < as.POSIXct("2026-12-01 20:49:51", tz = "Etc/UTC")
+#> is.na(x) | x >= as.POSIXct("2026-12-04 10:53:58", tz = "Etc/UTC") & 
+#>     x < as.POSIXct("2026-12-04 19:53:59", tz = "Etc/UTC")
 filter_state$set_state(
   teal_slice(
     dataname = "data",
@@ -155,8 +155,8 @@ filter_state$set_state(
   )
 )
 isolate(filter_state$get_call())
-#> is.na(x) | x >= as.POSIXct("2026-12-01 11:49:53.24769", tz = "Etc/UTC") & 
-#>     x < as.POSIXct("2026-12-01 11:49:59.247709", tz = "Etc/UTC")
+#> is.na(x) | x >= as.POSIXct("2026-12-04 10:54:01.064063", tz = "Etc/UTC") & 
+#>     x < as.POSIXct("2026-12-04 10:54:07.064092", tz = "Etc/UTC")
 
 # working filter in an app
 library(shinyjs)

@@ -148,7 +148,7 @@ filter_state$set_state(
   )
 )
 isolate(filter_state$get_call())
-#> is.na(x) | x >= as.Date("2026-12-04") & x <= as.Date("2026-12-09")
+#> is.na(x) | x >= as.Date("2026-12-07") & x <= as.Date("2026-12-12")
 
 # working filter in an app
 library(shinyjs)
