@@ -251,21 +251,27 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
       } else {
         self$get_keys()
       }
-      dataset <- self$get_dataset()
+      # Unfiltered data never changes, so its counts are computed only once (on the first call)
+      if (is.null(private$unfiltered_overview)) {
+        private$unfiltered_overview <- list(
+          obs = nrow(private$dataset),
+          subjects = if (length(subject_keys) > 0) .count_subjects(private$dataset, subject_keys)
+        )
+      }
       data_filtered <- self$get_dataset(TRUE)
       if (length(subject_keys) == 0) {
         data.frame(
           dataname = private$dataname,
-          obs = nrow(dataset),
+          obs = private$unfiltered_overview$obs,
           obs_filtered = nrow(data_filtered())
         )
       } else {
         data.frame(
           dataname = private$dataname,
-          obs = nrow(dataset),
+          obs = private$unfiltered_overview$obs,
           obs_filtered = nrow(data_filtered()),
-          subjects = nrow(unique(dataset[subject_keys])),
-          subjects_filtered = nrow(unique(data_filtered()[subject_keys]))
+          subjects = private$unfiltered_overview$subjects,
+          subjects_filtered = .count_subjects(data_filtered(), subject_keys)
         )
       }
     }
@@ -277,3 +283,14 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
     join_keys = character(0)
   )
 )
+
+#' Count unique subjects
+#'
+#' @param data (`data.frame`) A data.frame with `keys` as column, usually analysis dataset.
+#' @param keys (`character`) names of the columns that identify a subject.
+#' @return `integer(1)` number of unique combinations of `keys` in `data`.
+#' @keywords internal
+#' @noRd
+.count_subjects <- function(data, keys) {
+  nrow(unique(data[keys]))
+}
