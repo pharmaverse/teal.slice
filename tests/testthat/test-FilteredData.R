@@ -1093,6 +1093,98 @@ testthat::describe("test ChoicesFilterState server", {
       }
     )
   })
+
+  it("input$selection reported in the order of choices does not change selected (checkboxGroupInput)", {
+    filtered_data <- init_filtered_data(x = list(iris = iris))
+    set_filter_state(
+      filtered_data,
+      teal_slices(teal_slice(dataname = "iris", varname = "Species", selected = c("virginica", "versicolor")))
+    )
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        # The browser reports checked values in the order of the choices, not of `selected`.
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = c("versicolor", "virginica"))
+        testthat::expect_identical(
+          get_filter_state(filtered_data)[[1]]$selected,
+          c("virginica", "versicolor")
+        )
+      }
+    )
+  })
+
+  it("input$selection reported in the order of choices does not add an entry to the history", {
+    filtered_data <- init_filtered_data(x = list(iris = iris))
+    set_filter_state(
+      filtered_data,
+      teal_slices(teal_slice(dataname = "iris", varname = "Species", selected = c("virginica", "versicolor")))
+    )
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = c("versicolor", "virginica"))
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = "setosa")
+        session$setInputs(`iris-filter-iris_Species-back` = 1L)
+        testthat::expect_identical(
+          get_filter_state(filtered_data)[[1]]$selected,
+          c("virginica", "versicolor")
+        )
+      }
+    )
+  })
+
+  it("input$selection reported in the order of choices does not change selected (pickerInput)", {
+    withr::with_options(
+      list("teal.threshold_slider_vs_checkboxgroup" = 1L), # when length(choices) > 1 then pickerInput
+      {
+        filtered_data <- init_filtered_data(x = list(iris = iris))
+        set_filter_state(
+          filtered_data,
+          teal_slices(teal_slice(dataname = "iris", varname = "Species", selected = c("virginica", "versicolor")))
+        )
+        shiny::testServer(
+          filtered_data$srv_active,
+          args = list(id = "test", active_datanames = reactive("iris")),
+          expr = {
+            session$flushReact()
+            session$setInputs(`iris-filter-iris_Species-inputs-selection` = c("versicolor", "virginica"))
+            session$setInputs(`iris-filter-iris_Species-inputs-selection_open` = FALSE)
+            testthat::expect_identical(
+              get_filter_state(filtered_data)[[1]]$selected,
+              c("virginica", "versicolor")
+            )
+          }
+        )
+      }
+    )
+  })
+})
+
+
+testthat::describe("test LogicalFilterState server", {
+  it("input$selection reported in the order of choices does not change selected (checkboxGroupInput)", {
+    filtered_data <- init_filtered_data(x = list(df = data.frame(lgl = c(TRUE, FALSE, TRUE))))
+    set_filter_state(
+      filtered_data,
+      teal_slices(teal_slice(dataname = "df", varname = "lgl", selected = c(FALSE, TRUE), multiple = TRUE))
+    )
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("df")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`df-filter-df_lgl-inputs-selection` = c("TRUE", "FALSE"))
+        testthat::expect_identical(
+          get_filter_state(filtered_data)[[1]]$selected,
+          c(FALSE, TRUE)
+        )
+      }
+    )
+  })
 })
 
 
@@ -1338,6 +1430,25 @@ testthat::test_that("ui_available_filters renders the expected structural elemen
   testthat::expect_match(ui_html, "bi-plus-square", fixed = TRUE)
   testthat::expect_match(ui_html, 'id="test-checkbox"', fixed = TRUE)
   testthat::expect_match(ui_html, 'id="test-show".*available-menu')
+})
+
+test_that("Order of filters is respected", {
+  fd <- init_filtered_data(list(i = iris))
+  filter1 <- teal_slices(
+    teal_slice("i", "Species", selected = c("virginica", "versicolor"))
+  )
+  filter2 <- teal_slices(
+    teal_slice("i", "Species", selected = c("versicolor", "virginica"))
+  )
+
+  fd$set_filter_state(filter1)
+  order1 <- isolate(fd$get_call("i"))$filter
+  overview1 <- isolate(fd$get_filter_overview("i"))
+  fd$set_filter_state(filter2)
+  order2 <- isolate(fd$get_call("i"))$filter
+  overview2 <- isolate(fd$get_filter_overview("i"))
+  expect_true(identical(overview1, overview2))
+  expect_false(identical(order1, order2))
 })
 
 

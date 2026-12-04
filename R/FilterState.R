@@ -445,7 +445,6 @@ FilterState <- R6::R6Class( # nolint
     #   corresponding to the state of a checkbox input in the `shiny` interface.
     #
     # @return `NULL`, invisibly.
-    #
     set_keep_na = function(value) {
       isolate({
         checkmate::assert_flag(value)
@@ -464,7 +463,6 @@ FilterState <- R6::R6Class( # nolint
     #   corresponding to the state of a checkbox input in the `shiny` interface.
     #
     # @return `NULL`, invisibly.
-    #
     set_keep_inf = function(value) {
       isolate({
         if (!identical(value, private$teal_slice$keep_inf)) {
@@ -794,6 +792,7 @@ FilterState <- R6::R6Class( # nolint
     #
     finalize = function() {
       .finalize_session_bindings(self, private)
+      invisible(NULL)
     }
   )
 )
