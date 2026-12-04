@@ -565,7 +565,10 @@ testthat::test_that("get_filter_overview keeps unfiltered counts of child after 
   filtered_data$set_filter_state(
     teal_slices(teal_slice(dataname = "parent", varname = "id", selected = c(1, 2)))
   )
-  numbers_filtered_dataframe <- data.frame(dataname = "child", obs = 6, obs_filtered = 2, subjects = 6, subjects_filtered = 2)
+  numbers_filtered_dataframe <- data.frame(
+    dataname = "child", obs = 6,
+    obs_filtered = 2, subjects = 6, subjects_filtered = 2
+  )
   testthat::expect_equal(
     shiny::isolate(filtered_data$get_filter_overview("child")),
     numbers_filtered_dataframe

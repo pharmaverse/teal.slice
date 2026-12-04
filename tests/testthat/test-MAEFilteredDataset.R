@@ -186,12 +186,12 @@ testthat::test_that("get_filter_overview counts experiment subjects of the unfil
   testthat::skip_if_not_installed("MultiAssayExperiment")
   utils::data(miniACC, package = "MultiAssayExperiment")
   filtered_dataset <- MAEFilteredDataset$new(dataset = miniACC, dataname = "miniACC")
-  count_experiment_subjects_original <- .count_experiment_subjects
+  count_subjects_original <- .count_experiment_subjects
   n_calls <- 0L
   testthat::with_mocked_bindings(
     .count_experiment_subjects = function(mae, experiment) {
       n_calls <<- n_calls + 1L
-      count_experiment_subjects_original(mae, experiment)
+      count_subjects_original(mae, experiment)
     },
     {
       shiny::isolate(filtered_dataset$get_filter_overview())
