@@ -467,7 +467,9 @@ RangeFilterState <- R6::R6Class( # nolint
           logger::log_debug("RangeFilterState$server initializing, id: { private$get_id() }")
 
           # Capture manual input with debounce.
-          selection_manual <- debounce(reactive(input$selection_manual), 200)
+          selection_debounced <- debounce_selection(reactive(input$selection_manual))
+          private$session_bindings[[session$ns("selection_manual_debounce")]] <- selection_debounced
+          selection_manual <- selection_debounced$value
 
           # Prepare for histogram construction.
           plot_data <- c(private$plot_data, source = session$ns("histogram_plot"))
@@ -725,13 +727,16 @@ RangeFilterState <- R6::R6Class( # nolint
           }
         )
 
+        keep_inf_debounced <- debounce_selection(reactive(input$value))
+        private$session_bindings[[session$ns("keep_inf_debounce")]] <- keep_inf_debounced
+        keep_inf_value <- keep_inf_debounced$value
         private$session_bindings[[session$ns("keep_inf")]] <- observeEvent(
           ignoreNULL = TRUE, # it's not possible for range that NULL is selected
           ignoreInit = TRUE, # ignoreInit: should not matter because we set the UI with the desired initial state
-          eventExpr = input$value,
+          eventExpr = keep_inf_value(),
           handlerExpr = {
             logger::log_debug("FilterState$keep_na_srv@2 changed input, id: { private$get_id() }")
-            keep_inf <- input$value
+            keep_inf <- keep_inf_value()
             private$set_keep_inf(keep_inf)
           }
         )
