@@ -3,6 +3,7 @@
 ### Enhancements
 
 * The filter overview computes the unfiltered observation and subject counts once per dataset (#700).
+* Filter cards render faster on large data: the histograms of range filters are binned on the server, so only the bin counts are sent to the browser; the counts of a card whose filter is not active reuse the filtered data; collapsed cards no longer recompute their counts; and the theme colors are read once per R session (#711).
 
 ### Bug fixes
 

@@ -48,14 +48,26 @@ FilteredDataset <- R6::R6Class( # nolint
         } else {
           logger::log_debug("filtering data dataname: { dataname }")
         }
-        env <- new.env(parent = parent.env(globalenv()))
-        env[[dataname]] <- private$dataset
         filter_call <- self$get_call(sid)
-        eval_expr_with_msg(filter_call, env)
-        get(x = dataname, envir = env)
+        private$cached_filtering(filter_call, sid, parent_keys = NULL, function() {
+          env <- new.env(parent = parent.env(globalenv()))
+          env[[dataname]] <- private$dataset
+          eval_expr_with_msg(filter_call, env)
+          get(x = dataname, envir = env)
+        })
       }
 
       private$data_filtered <- reactive(private$data_filtered_fun())
+
+      # Variable names of the filters, named by filter id. A reactive, so the `teal_slices` object is
+      # built again only when a filter is added or removed, not on every filtering.
+      private$filter_varnames_by_id <- reactive({
+        slices <- self$get_filter_state()
+        stats::setNames(
+          lapply(slices, function(x) x$varname),
+          vapply(slices, function(x) x$id, character(1L))
+        )
+      })
       invisible(self)
     },
 
@@ -458,6 +470,8 @@ FilteredDataset <- R6::R6Class( # nolint
     dataset = NULL, # data.frame or MultiAssayExperiment
     data_filtered = NULL,
     data_filtered_fun = NULL, # function
+    filtering_cache = list(), # filter columns of recent results of data_filtered_fun, see cached_filtering
+    filter_varnames_by_id = NULL, # reactive, see filter_varnames
     filter_states = list(),
     dataname = character(0),
     keys = character(0),
@@ -481,6 +495,59 @@ FilteredDataset <- R6::R6Class( # nolint
     # @return list of `FilterStates` objects.
     get_filter_states = function() {
       private$filter_states
+    },
+
+    # @description
+    # Filtering with a cache of the columns used by the filter cards.
+    #
+    # The counts of a filter card use its variable in the data filtered by all other filters
+    # (`get_call(sid)`). That call is often one evaluated shortly before: it equals the call of the
+    # filtered data when the card does not filter, and the previous call of the filtered data when the
+    # card starts filtering. So for each of the two most recent `data.frame` results the columns of the
+    # filter variables are kept, keyed by the filter call and the join keys of the parent data.
+    # Only these columns are kept, not the whole filtered data, and a hit returns them as a `data.frame`.
+    #
+    # @param filter_call (`call` or `NULL`) returned by `get_call(sid)`.
+    # @param sid (`character`) ids of the filters left out of `filter_call`, `""` for the filtered data.
+    # @param parent_keys (`data.frame` or `NULL`) join key columns of the parent data the call uses.
+    # @param compute (`function`) evaluating `filter_call`.
+    #
+    # @return The result of `compute()`, or for a filter card (`sid` not `""`) possibly a `data.frame`
+    #   with only the filter variables, which is all the card reads.
+    cached_filtering = function(filter_call, sid, parent_keys, compute) {
+      card <- length(sid) && any(nzchar(sid))
+      if (card) {
+        needed <- private$filter_varnames(sid)
+        for (entry in private$filtering_cache) {
+          if (identical(entry$call, filter_call) && identical(entry$parent_keys, parent_keys) &&
+            all(needed %in% names(entry$data))) {
+            return(entry$data)
+          }
+        }
+      }
+      data <- compute()
+      if (is.data.frame(data)) {
+        columns <- intersect(private$filter_varnames(), names(data))
+        # a new data.frame of the same column vectors; the vectors are not copied
+        kept <- structure(
+          lapply(stats::setNames(columns, columns), function(column) data[[column]]),
+          class = "data.frame",
+          row.names = .set_row_names(nrow(data))
+        )
+        private$filtering_cache <- c(
+          list(list(call = filter_call, parent_keys = parent_keys, data = kept)),
+          utils::head(private$filtering_cache, 1L)
+        )
+      }
+      data
+    },
+
+    # @description
+    # Variable names of the filters of this dataset, optionally only of the filters with id in `sid`.
+    filter_varnames = function(sid = NULL) {
+      varnames <- isolate(private$filter_varnames_by_id())
+      if (!is.null(sid)) varnames <- varnames[names(varnames) %in% sid]
+      as.character(unique(unlist(varnames)))
     },
 
     # @description

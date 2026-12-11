@@ -179,15 +179,19 @@ RangeFilterState <- R6::R6Class( # nolint
         )
         private$inf_count <- sum(is.infinite(x))
 
-        private$plot_data <- list(
-          type = "histogram",
-          nbinsx = 50,
-          x = Filter(Negate(is.na), Filter(is.finite, private$x)),
-          color = I(fetch_bs_color("secondary")),
-          alpha = 0.2,
-          bingroup = 1,
-          showlegend = FALSE,
-          hoverinfo = "none"
+        # The histogram is binned here, so only the bin counts are sent to the browser.
+        # Both traces use the same breaks, computed once from the unfiltered values.
+        finite_x <- private$x[is.finite(private$x)]
+        private$plot_breaks <- histogram_breaks(finite_x)
+        private$plot_data <- c(
+          histogram_bins(finite_x, private$plot_breaks),
+          list(
+            type = "bar",
+            color = I(fetch_bs_color("secondary")),
+            alpha = 0.2,
+            showlegend = FALSE,
+            hoverinfo = "none"
+          )
         )
         private$plot_mask <- list(list(
           type = "rect", fillcolor = rgb(1, 1, 1, .65), line = list(width = 0),
@@ -222,12 +226,12 @@ RangeFilterState <- R6::R6Class( # nolint
           )
         })
         private$plot_filtered <- reactive({
-          finite_values <- Filter(is.finite, private$x_reactive())
-          if (!identical(finite_values, numeric(0))) {
-            list(
-              x = finite_values,
-              bingroup = 1,
-              color = I(fetch_bs_color("primary"))
+          x_filtered <- private$x_reactive()
+          finite_values <- x_filtered[is.finite(x_filtered)]
+          if (length(finite_values)) {
+            c(
+              histogram_bins(finite_values, private$plot_breaks),
+              list(type = "bar", color = I(fetch_bs_color("primary")))
             )
           }
         })
@@ -273,6 +277,7 @@ RangeFilterState <- R6::R6Class( # nolint
     is_integer = logical(0),
     numeric_step = numeric(0), # step for the slider input widget, calculated from input data (x)
     plot_data = NULL,
+    plot_breaks = NULL, # breaks of the histogram bins, shared by the unfiltered and filtered traces
     plot_mask = list(),
     plot_layout = NULL,
     plot_config = NULL,
@@ -479,7 +484,7 @@ RangeFilterState <- R6::R6Class( # nolint
             histogram <- do.call(plotly::plot_ly, plot_data)
             histogram <- do.call(plotly::layout, c(list(p = histogram), private$plot_layout()))
             histogram <- do.call(plotly::config, c(list(p = histogram), private$plot_config()))
-            histogram <- do.call(plotly::add_histogram, c(list(p = histogram), private$plot_filtered()))
+            histogram <- do.call(plotly::add_trace, c(list(p = histogram), private$plot_filtered()))
             trigger_event_data(TRUE)
             histogram
           })
@@ -603,7 +608,7 @@ RangeFilterState <- R6::R6Class( # nolint
             histogram <- do.call(plotly::plot_ly, private$plot_data)
             histogram <- do.call(plotly::layout, c(list(p = histogram), private$plot_layout()))
             histogram <- do.call(plotly::config, c(list(p = histogram), plot_config))
-            histogram <- do.call(plotly::add_histogram, c(list(p = histogram), private$plot_filtered()))
+            histogram <- do.call(plotly::add_trace, c(list(p = histogram), private$plot_filtered()))
             histogram
           })
 
@@ -741,3 +746,29 @@ RangeFilterState <- R6::R6Class( # nolint
     }
   )
 )
+
+# Breaks of the histogram in the range filter card: about 50 bins over the range of `x`.
+# @param x (`numeric`) finite values.
+# @return `numeric` increasing breaks.
+# @keywords internal
+histogram_breaks <- function(x) {
+  breaks <- pretty(range(x), n = 50)
+  if (length(breaks) < 2) breaks <- range(x) + c(-0.5, 0.5)
+  breaks
+}
+
+# Counts of `x` in the bins defined by `breaks`, as arguments of a plotly bar trace.
+# @param x (`numeric`) finite values within the range of `breaks`.
+# @param breaks (`numeric`) returned by `histogram_breaks()`.
+# @return `list` with the bin midpoints `x`, counts `y` and, for numeric `x`, bin widths `width`.
+# @keywords internal
+histogram_bins <- function(x, breaks) {
+  n_bins <- length(breaks) - 1L
+  bin <- findInterval(x, breaks, rightmost.closed = TRUE, all.inside = TRUE)
+  bins <- list(
+    x = breaks[-length(breaks)] + diff(breaks) / 2, # midpoints; also works for `Date` and `POSIXct`
+    y = tabulate(bin, nbins = n_bins)
+  )
+  if (is.numeric(breaks)) bins$width <- diff(breaks) # plotly sets the bar width itself on date axes
+  bins
+}
