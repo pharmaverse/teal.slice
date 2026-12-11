@@ -440,7 +440,10 @@ ChoicesFilterState <- R6::R6Class( # nolint
           # 1. renderUI is used here as an observer which triggers only if output is visible
           #  and if the reactive changes - reactive triggers only if the output is visible.
           # 2. We want to trigger change of the labels only if reactive count changes (not underlying data)
-          non_missing_values <- reactive(Filter(Negate(is.na), private$x_reactive()))
+          non_missing_values <- reactive({
+            x_filtered <- private$x_reactive()
+            x_filtered[!is.na(x_filtered)]
+          })
           output$trigger_visible <- renderUI({
             logger::log_debug("ChoicesFilterState$server_inputs@1 updating count labels, id: { private$get_id() }")
 
