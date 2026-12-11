@@ -347,14 +347,17 @@ DateFilterState <- R6::R6Class( # nolint
             }
           )
 
+          selection_debounced <- debounce_selection(reactive(input$selection))
+          private$session_bindings[[session$ns("selection_debounce")]] <- selection_debounced
+          selection <- selection_debounced$value
           private$session_bindings[[session$ns("selection")]] <- observeEvent(
             ignoreNULL = TRUE, # dates needs to be selected
             ignoreInit = TRUE, # ignoreInit: should not matter because we set the UI with the desired initial state
-            eventExpr = input$selection,
+            eventExpr = selection(),
             handlerExpr = {
               logger::log_debug("DateFilterState$server@2 selection changed, id: { private$get_id() }")
-              start_date <- input$selection[1]
-              end_date <- input$selection[2]
+              start_date <- selection()[1]
+              end_date <- selection()[2]
 
               if (is.na(start_date) || is.na(end_date) || start_date > end_date) {
                 updateDateRangeInput(

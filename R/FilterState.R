@@ -768,16 +768,19 @@ FilterState <- R6::R6Class( # nolint
             }
           }
         )
+        keep_na_debounced <- debounce_selection(reactive(input$value))
+        private$session_bindings[[session$ns("keep_na_debounce")]] <- keep_na_debounced
+        keep_na_value <- keep_na_debounced$value
         private$session_bindings[[session$ns("keep_na")]] <- observeEvent(
           ignoreNULL = FALSE, # ignoreNULL: we don't want to ignore NULL when nothing is selected in the `selectInput`
           ignoreInit = TRUE, # ignoreInit: should not matter because we set the UI with the desired initial state
-          eventExpr = input$value,
+          eventExpr = keep_na_value(),
           handlerExpr = {
             logger::log_debug("{ class(self)[1] }$keep_na_srv@2 changed input, id: { private$get_id() }")
-            keep_na <- if (is.null(input$value)) {
+            keep_na <- if (is.null(keep_na_value())) {
               FALSE
             } else {
-              input$value
+              keep_na_value()
             }
             private$set_keep_na(keep_na)
           }

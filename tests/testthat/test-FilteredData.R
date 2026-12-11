@@ -984,6 +984,7 @@ testthat::describe("test ChoicesFilterState server", {
         session$flushReact()
         session$setInputs(`iris-filter-iris_Species-inputs-selection` = "setosa")
         session$setInputs(`iris-filter-iris_Species-inputs-selection_open` = FALSE)
+        session$elapse(200) # checkbox selections are applied 200 ms after the last change
 
         testthat::expect_identical(
           get_filter_state(filtered_data)[[1]]$selected,
@@ -1053,8 +1054,9 @@ testthat::describe("test ChoicesFilterState server", {
       args = list(id = "test", active_datanames = reactive(c("iris", "mtcars"))),
       expr = {
         session$flushReact()
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = c("setosa", "versicolor", "virginica"))
         testthat::expect_warning(
-          session$setInputs(`iris-filter-iris_Species-inputs-selection` = c("setosa", "versicolor", "virginica")),
+          session$elapse(200), # radio selections are applied 200 ms after the last change
           "is not a vector of length one. Maintaining previous selection."
         )
         testthat::expect_identical(
@@ -1132,10 +1134,311 @@ testthat::describe("test DateFilterState server", {
         session$flushReact()
 
         session$setInputs(`iris-filter-iris_date-inputs-selection` = c("1970-01-02", "1970-01-30"))
+        session$elapse(200) # date ranges are applied 200 ms after the last change
         testthat::expect_identical(
           get_filter_state(filtered_data)[[1]]$selected,
           as.Date(c("1970-01-02", "1970-01-30"))
         )
+      }
+    )
+  })
+})
+
+
+testthat::describe("filter card selection delay", {
+  it("applies a checkbox selection 200 ms after the change", {
+    filtered_data <- init_filtered_data(x = list(iris = iris))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "Species")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = "setosa")
+        session$elapse(150)
+        testthat::expect_identical(
+          get_filter_state(filtered_data)[[1]]$selected,
+          c("setosa", "versicolor", "virginica")
+        )
+        session$elapse(60)
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, "setosa")
+      }
+    )
+  })
+
+  it("applies only the last of several checkbox selections after the delay", {
+    filtered_data <- init_filtered_data(x = list(iris = iris))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "Species")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = c("setosa", "versicolor"))
+        session$elapse(100)
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = "setosa")
+        session$elapse(100)
+        testthat::expect_identical(
+          get_filter_state(filtered_data)[[1]]$selected,
+          c("setosa", "versicolor", "virginica")
+        )
+        session$elapse(500)
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, "setosa")
+      }
+    )
+  })
+
+  it("applies the last empty checkbox selection after the delay", {
+    filtered_data <- init_filtered_data(x = list(iris = iris))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "Species")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = "setosa")
+        session$setInputs(`iris-filter-iris_Species-inputs-selection` = NULL)
+        session$elapse(500)
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, character(0))
+      }
+    )
+  })
+
+  it("applies the last logical selection after the delay", {
+    filtered_data <- init_filtered_data(x = list(mtcars = within(mtcars, am <- as.logical(am))))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "mtcars", varname = "am")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("mtcars")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`mtcars-filter-mtcars_am-inputs-selection` = "TRUE")
+        session$setInputs(`mtcars-filter-mtcars_am-inputs-selection` = "FALSE")
+        testthat::expect_setequal(get_filter_state(filtered_data)[[1]]$selected, c(TRUE, FALSE))
+        session$elapse(500)
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, FALSE)
+      }
+    )
+  })
+
+  it("applies the last date range after the delay", {
+    filtered_data <- init_filtered_data(x = list(iris = within(iris, date <- as.Date(seq_len(150)))))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "date")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        initial <- get_filter_state(filtered_data)[[1]]$selected
+        session$setInputs(`iris-filter-iris_date-inputs-selection` = c("1970-01-02", "1970-05-30"))
+        session$setInputs(`iris-filter-iris_date-inputs-selection` = c("1970-01-02", "1970-01-30"))
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, initial)
+        session$elapse(500)
+        testthat::expect_identical(
+          get_filter_state(filtered_data)[[1]]$selected,
+          as.Date(c("1970-01-02", "1970-01-30"))
+        )
+      }
+    )
+  })
+
+  it("applies the last date-time range start after the delay", {
+    data <- within(iris, dt <- as.POSIXct("2000-01-01", tz = "UTC") + seq_len(150) * 3600)
+    filtered_data <- init_filtered_data(x = list(iris = data))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "dt")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        initial <- get_filter_state(filtered_data)[[1]]$selected
+        # the browser sends both inputs on load; testServer starts with NULL
+        session$setInputs(
+          `iris-filter-iris_dt-inputs-selection_start` = initial[1],
+          `iris-filter-iris_dt-inputs-selection_end` = initial[2]
+        )
+        session$elapse(500)
+        session$setInputs(`iris-filter-iris_dt-inputs-selection_start` = initial[1] + 3600)
+        session$setInputs(`iris-filter-iris_dt-inputs-selection_start` = initial[1] + 7200)
+        session$elapse(150)
+        testthat::expect_equal(get_filter_state(filtered_data)[[1]]$selected, initial)
+        session$elapse(60)
+        testthat::expect_equal(
+          get_filter_state(filtered_data)[[1]]$selected,
+          c(initial[1] + 7200, initial[2]),
+          ignore_attr = TRUE
+        )
+      }
+    )
+  })
+
+  it("applies a numeric range typed in the inputs after the delay", {
+    filtered_data <- init_filtered_data(x = list(iris = iris))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "Sepal.Length")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        initial <- get_filter_state(filtered_data)[[1]]$selected
+        session$setInputs(`iris-filter-iris_Sepal_Length-inputs-selection_manual` = c(5, 7))
+        session$elapse(150)
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, initial)
+        session$elapse(60)
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, c(5, 7))
+      }
+    )
+  })
+
+  it("applies Keep NA of a filter card without values after the delay", {
+    filtered_data <- init_filtered_data(x = list(iris = within(iris, empty <- NA_real_)))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "empty", keep_na = TRUE)))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`iris-filter-iris_empty-inputs-keep_na-value` = FALSE)
+        session$elapse(150)
+        testthat::expect_true(get_filter_state(filtered_data)[[1]]$keep_na)
+        session$elapse(60)
+        testthat::expect_false(get_filter_state(filtered_data)[[1]]$keep_na)
+      }
+    )
+  })
+
+  it("applies Keep Inf after the delay", {
+    data <- within(iris, Sepal.Length[1] <- Inf) # nolint: object_name_linter
+    filtered_data <- init_filtered_data(x = list(iris = data))
+    set_filter_state(
+      filtered_data,
+      teal_slices(teal_slice(dataname = "iris", varname = "Sepal.Length", keep_inf = TRUE))
+    )
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`iris-filter-iris_Sepal_Length-inputs-keep_inf-value` = FALSE)
+        session$elapse(150)
+        testthat::expect_true(get_filter_state(filtered_data)[[1]]$keep_inf)
+        session$elapse(60)
+        testthat::expect_false(get_filter_state(filtered_data)[[1]]$keep_inf)
+      }
+    )
+  })
+
+  it("stops the delay of a removed filter card", {
+    # Observers that delay the selection of a card must be destroyed with the card. Otherwise each
+    # removed card leaves observers that still run when the input of a new card with the same id changes.
+    # The test counts the reactive executions (from the reactlog) caused by one change of the input,
+    # after 0 and after 20 add/remove cycles of the card. They must be equal.
+    withr::local_options(shiny.reactlog = TRUE)
+    withr::defer(shiny::reactlogReset()) # the log is global and would keep growing in later tests
+    # `values`: named list, input id within the card's `inputs` module = new value
+    count_runs <- function(data, varname, values, n_cycles) {
+      filtered_data <- init_filtered_data(x = list(data = data))
+      slices <- teal_slices(teal_slice(dataname = "data", varname = varname))
+      prefix <- sprintf("data-filter-data_%s-inputs-", gsub(".", "_", varname, fixed = TRUE))
+      values <- stats::setNames(values, paste0(prefix, names(values)))
+      n_runs <- NULL
+      shiny::reactlogReset()
+      shiny::testServer(
+        filtered_data$srv_active,
+        args = list(id = "test", active_datanames = reactive("data")),
+        expr = {
+          for (i in seq_len(n_cycles)) {
+            set_filter_state(filtered_data, slices)
+            session$flushReact()
+            remove_filter_state(filtered_data, slices)
+            session$flushReact()
+          }
+          set_filter_state(filtered_data, slices)
+          session$flushReact()
+          session$elapse(1000)
+          n_log <- length(shiny::reactlog())
+          do.call(session$setInputs, values)
+          session$elapse(1000)
+          runs <- Filter(function(x) identical(x$action, "enter"), shiny::reactlog()[-seq_len(n_log)])
+          n_runs <<- length(runs)
+        }
+      )
+      n_runs
+    }
+    data <- within(iris, {
+      date <- as.Date(seq_len(150))
+      dt <- as.POSIXct("2000-01-01", tz = "UTC") + seq_len(150) * 3600
+      big <- Sepal.Length > 5
+      empty <- NA_real_
+      Petal.Length[1] <- NA # nolint: object_name_linter
+    })
+    cases <- list(
+      list(varname = "Species", values = list(selection = "setosa")),
+      list(varname = "big", values = list(selection = "TRUE")),
+      list(varname = "date", values = list(selection = c("1970-01-02", "1970-01-30"))),
+      list(
+        varname = "dt",
+        values = list(
+          selection_start = as.POSIXct("2000-01-02", tz = "UTC"),
+          selection_end = as.POSIXct("2000-01-05", tz = "UTC")
+        )
+      ),
+      list(varname = "Sepal.Length", values = list(selection_manual = c(5, 7))),
+      list(varname = "Petal.Length", values = list(`keep_na-value` = FALSE)),
+      list(varname = "empty", values = list(`keep_na-value` = FALSE))
+    )
+    for (case in cases) {
+      testthat::expect_identical(
+        count_runs(data, case$varname, case$values, n_cycles = 20),
+        count_runs(data, case$varname, case$values, n_cycles = 0),
+        info = paste(case$varname, names(case$values))
+      )
+    }
+  })
+
+  it("debounce_selection returns the reactive itself without a delay", {
+    r <- reactive(1)
+    delayed <- debounce_selection(r, millis = 0)
+    testthat::expect_identical(delayed$value, r)
+    testthat::expect_null(delayed$destroy())
+  })
+
+  it("debounce_selection stops changing its value after destroy", {
+    shiny::testServer(
+      function(input, output, session) {
+        delayed <- debounce_selection(reactive(input$x), millis = 100)
+        value <- delayed$value
+        destroy <- delayed$destroy
+      },
+      expr = {
+        session$setInputs(x = 1)
+        session$elapse(150)
+        testthat::expect_identical(value(), 1)
+        session$setInputs(x = 2)
+        session$elapse(150)
+        testthat::expect_identical(value(), 2)
+        destroy()
+        session$setInputs(x = 3)
+        session$elapse(150)
+        testthat::expect_identical(value(), 2)
+      }
+    )
+  })
+
+  it("does not delay selections set through the API", {
+    filtered_data <- init_filtered_data(x = list(iris = iris))
+    set_filter_state(filtered_data, teal_slices(teal_slice(dataname = "iris", varname = "Species")))
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("iris")),
+      expr = {
+        session$flushReact()
+        set_filter_state(
+          filtered_data,
+          teal_slices(teal_slice(dataname = "iris", varname = "Species", selected = "virginica"))
+        )
+        testthat::expect_identical(get_filter_state(filtered_data)[[1]]$selected, "virginica")
+        testthat::expect_identical(nrow(filtered_data$get_data("iris", filtered = TRUE)), 50L)
       }
     )
   })

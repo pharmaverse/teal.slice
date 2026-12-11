@@ -479,13 +479,16 @@ ChoicesFilterState <- R6::R6Class( # nolint
           })
 
           private$session_bindings[[session$ns("selection")]] <- if (private$is_checkboxgroup()) {
+            selection_debounced <- debounce_selection(reactive(input$selection))
+            private$session_bindings[[session$ns("selection_debounce")]] <- selection_debounced
+            selection <- selection_debounced$value
             observeEvent(
               ignoreNULL = FALSE,
               ignoreInit = TRUE, # ignoreInit: should not matter because we set the UI with the desired initial state
-              eventExpr = input$selection,
+              eventExpr = selection(),
               handlerExpr = {
                 logger::log_debug("ChoicesFilterState$server_inputs@2 changed selection, id: { private$get_id() }")
-                private$set_selected(input$selection)
+                private$set_selected(selection())
               }
             )
           } else {

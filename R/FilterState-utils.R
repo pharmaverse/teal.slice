@@ -296,3 +296,67 @@ fetch_bs_color <- function(color, alpha = NULL) {
 
   paste0(color_specification[color], alpha)
 }
+
+#' Delay a selection made in the filter card
+#'
+#' Delays `r` like [shiny::debounce()]: the returned `value` changes `millis` milliseconds after the
+#' last change of `r`, so a burst of changes is applied once, with the last value.
+#'
+#' The delay is driven by two observers. Unlike [shiny::debounce()], which keeps its observers until
+#' the session ends, they are stopped by `destroy`. Store the returned list in
+#' `private$session_bindings` so that the observers are destroyed together with the filter card.
+#'
+#' @param r (`reactive`) returning the value of the input.
+#' @param millis (`numeric(1)`) delay in milliseconds, `0` for no delay.
+#'
+#' @return `list` with elements:
+#' - `value` (`reactive`) the delayed value, `r` itself when `millis` is `0`.
+#' - `destroy` (`function`) stopping the observers.
+#'
+#' @keywords internal
+debounce_selection <- function(r, millis = 200) {
+  checkmate::assert_function(r)
+  checkmate::assert_number(millis, lower = 0, finite = TRUE)
+  if (millis == 0) {
+    return(list(value = r, destroy = function() invisible(NULL)))
+  }
+
+  n_changes <- 0
+  first_run <- TRUE
+  pending <- reactiveVal(NULL) # number of the change waiting to be applied
+  trigger <- reactiveVal(0) # incremented when the waiting change is applied
+
+  tracker <- observe(priority = 100, {
+    try(r(), silent = TRUE)
+    if (first_run) {
+      first_run <<- FALSE
+    } else {
+      n_changes <<- n_changes + 1
+      pending(n_changes)
+    }
+  })
+
+  waited_for <- NULL
+  timer <- observe(priority = 100, {
+    change <- pending()
+    if (is.null(change)) {
+      return(NULL)
+    }
+    if (identical(change, waited_for)) { # no change during the delay
+      pending(NULL)
+      trigger(isolate(trigger()) + 1)
+    } else { # (re)start the delay
+      waited_for <<- change
+      invalidateLater(millis)
+    }
+  })
+
+  list(
+    value = eventReactive(trigger(), r(), ignoreNULL = FALSE),
+    destroy = function() {
+      tracker$destroy()
+      timer$destroy()
+      invisible(NULL)
+    }
+  )
+}

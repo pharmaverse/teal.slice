@@ -421,13 +421,16 @@ DatetimeFilterState <- R6::R6Class( # nolint
           )
 
 
+          start_debounced <- debounce_selection(reactive(input$selection_start))
+          private$session_bindings[[session$ns("selection_start_debounce")]] <- start_debounced
+          selection_start <- start_debounced$value
           private$session_bindings[[session$ns("selection_start")]] <- observeEvent(
             ignoreNULL = TRUE, # dates needs to be selected
             ignoreInit = TRUE, # ignoreInit: should not matter because we set the UI with the desired initial state
-            eventExpr = input$selection_start,
+            eventExpr = selection_start(),
             handlerExpr = {
               logger::log_debug("DatetimeFilterState$server@2 selection changed, id: { private$get_id() }")
-              start_date <- input$selection_start
+              start_date <- selection_start()
               end_date <- private$get_selected()[[2]]
               tzone <- Find(function(x) x != "", attr(as.POSIXlt(private$get_choices()), "tzone"))
               attr(start_date, "tzone") <- tzone
@@ -449,13 +452,16 @@ DatetimeFilterState <- R6::R6Class( # nolint
             }
           )
 
+          end_debounced <- debounce_selection(reactive(input$selection_end))
+          private$session_bindings[[session$ns("selection_end_debounce")]] <- end_debounced
+          selection_end <- end_debounced$value
           private$session_bindings[[session$ns("selection_end")]] <- observeEvent(
             ignoreNULL = TRUE, # dates needs to be selected
             ignoreInit = TRUE, # ignoreInit: should not matter because we set the UI with the desired initial state
-            eventExpr = input$selection_end,
+            eventExpr = selection_end(),
             handlerExpr = {
               start_date <- private$get_selected()[1]
-              end_date <- input$selection_end
+              end_date <- selection_end()
               tzone <- Find(function(x) x != "", attr(as.POSIXlt(private$get_choices()), "tzone"))
               attr(end_date, "tzone") <- tzone
 

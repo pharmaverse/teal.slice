@@ -337,17 +337,20 @@ LogicalFilterState <- R6::R6Class( # nolint
             }
           )
 
+          selection_debounced <- debounce_selection(reactive(input$selection))
+          private$session_bindings[[session$ns("selection_debounce")]] <- selection_debounced
+          selection <- selection_debounced$value
           private$session_bindings[[session$ns("selection")]] <- observeEvent(
             ignoreNULL = FALSE,
             ignoreInit = TRUE,
-            eventExpr = input$selection,
+            eventExpr = selection(),
             handlerExpr = {
               logger::log_debug("LogicalFilterState$server@2 selection changed, id: { private$get_id() }")
               # for private$is_multiple() == TRUE input$selection will always have value
-              if (is.null(input$selection) && isFALSE(private$is_multiple())) {
+              if (is.null(selection()) && isFALSE(private$is_multiple())) {
                 selection_state <- private$get_selected()
               } else {
-                selection_state <- as.logical(input$selection)
+                selection_state <- as.logical(selection())
               }
 
               if (is.null(selection_state)) {
