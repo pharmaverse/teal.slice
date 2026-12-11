@@ -3,6 +3,7 @@
 ### Enhancements
 
 * The filter overview computes the unfiltered observation and subject counts once per dataset (#700).
+* Selections made in the filter cards (checkboxes, radio buttons, date and date-time ranges and the "Keep NA" / "Keep Inf" checkboxes) are applied 200 ms after the last change, as the numeric range input already was, so quick consecutive clicks filter the data once. Changes set through the API are not delayed (#711).
 
 ### Bug fixes
 
