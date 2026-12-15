@@ -353,7 +353,10 @@ LogicalFilterState <- R6::R6Class( # nolint
               if (is.null(selection_state)) {
                 selection_state <- logical(0)
               }
-              private$set_selected(selection_state)
+              # Different order (user selection vs object) does not change the filter state and object wins.
+              if (!setequal(selection_state, private$get_selected())) {
+                private$set_selected(selection_state)
+              }
             }
           )
 
