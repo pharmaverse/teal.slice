@@ -110,7 +110,9 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
           return(private$dataset)
         }
         # Same slicing as `dplyr::filter` and `dplyr::semi_join`, done once with integer positions.
-        dplyr::dplyr_row_slice(private$dataset, which(keep))
+        out <- private$dataset[which(keep), , drop = FALSE]
+        rownames(out) <- NULL
+        out
       }
 
       private$add_filter_states(
