@@ -1163,6 +1163,57 @@ testthat::describe("test LogicalFilterState server", {
 })
 
 
+testthat::describe("test DatetimeFilterState server", {
+  posixct <- as.POSIXct("2000-01-01 12:00:00", tz = "GMT") + 0:9
+
+  it("set_filter_state with out of order selected resets selection to the full range", {
+    filtered_data <- init_filtered_data(x = list(df = data.frame(dt = posixct)))
+    testthat::expect_warning(
+      set_filter_state(
+        filtered_data,
+        teal_slices(teal_slice(dataname = "df", varname = "dt", selected = posixct[c(7, 3)]))
+      ),
+      "is set after"
+    )
+    testthat::expect_equal(shiny::isolate(get_filter_state(filtered_data)[[1]]$selected), range(posixct))
+  })
+
+  it("input$selection_start after the end date is ignored", {
+    filtered_data <- init_filtered_data(x = list(df = data.frame(dt = posixct)))
+    set_filter_state(
+      filtered_data,
+      teal_slices(teal_slice(dataname = "df", varname = "dt", selected = posixct[c(3, 7)]))
+    )
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("df")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`df-filter-df_dt-inputs-selection_start` = posixct[9])
+        testthat::expect_equal(get_filter_state(filtered_data)[[1]]$selected, posixct[c(3, 7)])
+      }
+    )
+  })
+
+  it("input$selection_end before the start date is ignored", {
+    filtered_data <- init_filtered_data(x = list(df = data.frame(dt = posixct)))
+    set_filter_state(
+      filtered_data,
+      teal_slices(teal_slice(dataname = "df", varname = "dt", selected = posixct[c(3, 7)]))
+    )
+    shiny::testServer(
+      filtered_data$srv_active,
+      args = list(id = "test", active_datanames = reactive("df")),
+      expr = {
+        session$flushReact()
+        session$setInputs(`df-filter-df_dt-inputs-selection_end` = posixct[1])
+        testthat::expect_equal(get_filter_state(filtered_data)[[1]]$selected, posixct[c(3, 7)])
+      }
+    )
+  })
+})
+
+
 testthat::describe("test DateFilterState server", {
   it("summary displays selected date-range as text", {
     filtered_data <- init_filtered_data(x = list(iris = within(iris, date <- as.Date(seq_len(150)))))
