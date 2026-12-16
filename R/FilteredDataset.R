@@ -43,11 +43,7 @@ FilteredDataset <- R6::R6Class( # nolint
       # function executing reactive call and returning data
       private$data_filtered_fun <- function(sid = "") {
         checkmate::assert_character(sid)
-        if (length(sid)) {
-          logger::log_debug("filtering data dataname: { dataname }, sid: { sid }")
-        } else {
-          logger::log_debug("filtering data dataname: { dataname }")
-        }
+        logger::log_debug("filtering data dataname: { dataname }, sid: { sid }")
         env <- new.env(parent = parent.env(globalenv()))
         env[[dataname]] <- private$dataset
         filter_call <- self$get_call(sid)

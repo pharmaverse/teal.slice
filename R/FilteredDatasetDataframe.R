@@ -85,11 +85,7 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
 
       private$data_filtered_fun <- function(sid = "") {
         checkmate::assert_character(sid)
-        if (length(sid)) {
-          logger::log_debug("filtering data dataname: { dataname }, sid: { sid }")
-        } else {
-          logger::log_debug("filtering data dataname: { dataname }")
-        }
+        isolate(logger::log_debug("filtering data dataname: { dataname }, sid: { sid }"))
         # No parent: the join keeps all rows.
         join_mask <- if (is.null(private$join_mask)) TRUE else private$join_mask()
         filter_mask <- if (!is.null(join_mask)) private$get_filter_mask(super$get_call(sid), prune = identical(sid, ""))
@@ -110,7 +106,7 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
           return(private$dataset)
         }
         # Same slicing as `dplyr::filter` and `dplyr::semi_join`, keeping attributes
-        dplyr::dplyr_row_slice(private$dataset, which(keep))
+        dplyr::dplyr_row_slice(private$dataset, keep)
       }
 
       private$add_filter_states(
