@@ -2,6 +2,7 @@
 
 ### Enhancements
 
+* Faster filtering child datasets: it is calculated once per change of the parent filters instead of at every change of all the child filters (#701).
 * The filter overview computes the unfiltered observation and subject counts once per dataset (#700).
 
 ### Bug fixes

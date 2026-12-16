@@ -262,6 +262,220 @@ testthat::test_that("get_data of the child is dependent on the ancestor filter (
   )
 })
 
+testthat::describe("filtered child datasets", {
+  jk <- teal.data::join_keys(
+    teal.data::join_key("parent", "parent", "id"),
+    teal.data::join_key("parent", "child", c(id = "pid")),
+    teal.data::join_key("parent", "sibling", c(id = "pid")),
+    teal.data::join_key("child", "grandchild", c(cid = "cid"))
+  )
+  parent <- data.frame(id = 1:5, a = letters[1:5])
+  child <- data.frame(cid = 1:10, pid = rep(1:5, 2), x = c(1:9, NA))
+  attr(child$x, "label") <- "x label"
+  sibling <- data.frame(sid = 1:5, pid = 5:1, z = c(2, 4, 6, 8, 10))
+  grandchild <- data.frame(cid = rep(1:10, 2), y = 1:20)
+
+  # Evaluates the code shown to the user ("Show R code") on the unfiltered data.
+  eval_filter_expr <- function(filtered_data) {
+    env <- new.env(parent = parent.env(globalenv()))
+    for (dataname in filtered_data$datanames()) {
+      env[[dataname]] <- filtered_data$get_data(dataname, filtered = FALSE)
+    }
+    eval(parse(text = shiny::isolate(get_filter_expr(filtered_data))), envir = env)
+    mget(filtered_data$datanames(), envir = env)
+  }
+  get_filtered <- function(filtered_data) {
+    shiny::isolate(sapply(filtered_data$datanames(), filtered_data$get_data, filtered = TRUE, simplify = FALSE))
+  }
+  expect_reproducible <- function(filtered_data) {
+    testthat::expect_identical(get_filtered(filtered_data), eval_filter_expr(filtered_data))
+  }
+  # Data filtered by all filters except `sid`, as used by the filter counts.
+  get_filtered_except <- function(filtered_data, dataname, sid) {
+    dataset <- filtered_data$.__enclos_env__$private$get_filtered_dataset(dataname)
+    shiny::isolate(dataset$.__enclos_env__$private$data_filtered_fun(sid))
+  }
+  # Records the arguments of each call to a `dplyr` function.
+  local_record_calls <- function(name, record = function(...) TRUE, env = parent.frame()) {
+    calls <- new.env()
+    calls$args <- list()
+    fun <- getExportedValue("dplyr", name)
+    mock <- function(...) {
+      calls$args <- c(calls$args, list(record(...)))
+      fun(...)
+    }
+    testthat::local_mocked_bindings(!!name := mock, .package = "dplyr", .env = env)
+    calls
+  }
+
+  testthat::it("generated code contains the join with the parent even without filters", {
+    filtered_data <- FilteredData$new(list(parent = parent, child = child, grandchild = grandchild), join_keys = jk)
+    testthat::expect_identical(
+      shiny::isolate(get_filter_expr(filtered_data)),
+      paste(
+        'child <- dplyr::semi_join(x = child, y = parent[, c("id"), drop = FALSE], by = c(pid = "id"))',
+        'grandchild <- dplyr::semi_join(x = grandchild, y = child[, c("cid"), drop = FALSE], by = "cid")',
+        sep = "\n"
+      )
+    )
+  })
+
+  testthat::it("are the unfiltered data when no ancestor is filtered", {
+    filtered_data <- FilteredData$new(list(parent = parent, child = child, grandchild = grandchild), join_keys = jk)
+    testthat::expect_identical(
+      get_filtered(filtered_data),
+      list(parent = parent, child = child, grandchild = grandchild)
+    )
+    expect_reproducible(filtered_data)
+  })
+
+  testthat::it("are the data obtained with the generated code", {
+    filtered_data <- FilteredData$new(list(parent = parent, child = child, grandchild = grandchild), join_keys = jk)
+    filtered_data$set_filter_state(teal_slices(teal_slice("child", "x", selected = c(2, 6), keep_na = FALSE)))
+    expect_reproducible(filtered_data)
+    filtered_data$set_filter_state(teal_slices(teal_slice("parent", "a", selected = c("a", "b"))))
+    expect_reproducible(filtered_data)
+    testthat::expect_identical(nrow(shiny::isolate(filtered_data$get_data("grandchild"))), 4L)
+    filtered_data$remove_filter_state(teal_slices(teal_slice("child", "x")))
+    expect_reproducible(filtered_data)
+    filtered_data$clear_filter_states()
+    expect_reproducible(filtered_data)
+  })
+
+  testthat::it("are the data obtained with the generated code for custom expressions", {
+    filtered_data <- FilteredData$new(list(parent = parent, child = child), join_keys = jk)
+    filtered_data$set_filter_state(teal_slices(
+      teal_slice("parent", "a", selected = c("a", "b", "e")),
+      teal_slice(dataname = "child", id = "custom", title = "above mean", expr = "x > mean(x, na.rm = TRUE)")
+    ))
+    expect_reproducible(filtered_data)
+    testthat::expect_identical(shiny::isolate(filtered_data$get_data("child"))$cid, c(6L, 7L))
+  })
+
+  testthat::it("drop rows with keys missing in the parent, as the generated code", {
+    child_orphan <- rbind(child, data.frame(cid = 11L, pid = 99L, x = 1L))
+    filtered_data <- FilteredData$new(list(parent = parent, child = child_orphan), join_keys = jk)
+    testthat::expect_identical(nrow(shiny::isolate(filtered_data$get_data("child"))), 10L)
+    expect_reproducible(filtered_data)
+    filtered_data$set_filter_state(teal_slices(teal_slice("child", "x", selected = c(1, 6), keep_na = FALSE)))
+    expect_reproducible(filtered_data)
+  })
+
+  testthat::it("reset row names as the generated code", {
+    filtered_data <- FilteredData$new(
+      list(parent = parent[c(2, 1, 3:5), ], child = child[c(2, 1, 3:10), ]),
+      join_keys = jk
+    )
+    expect_reproducible(filtered_data)
+    filtered_data$set_filter_state(teal_slices(teal_slice("parent", "a", selected = letters[1:5])))
+    expect_reproducible(filtered_data)
+  })
+
+  testthat::it("keep the class of tibbles and grouped data frames", {
+    child_tbl <- dplyr::as_tibble(child)
+    filtered_data <- FilteredData$new(list(parent = parent, child = child_tbl), join_keys = jk)
+    filtered_data$set_filter_state(teal_slices(teal_slice("parent", "a", selected = c("a", "b"))))
+    expect_reproducible(filtered_data)
+    filtered_data <- FilteredData$new(list(parent = parent, child = dplyr::group_by(child_tbl, pid)), join_keys = jk)
+    filtered_data$set_filter_state(teal_slices(teal_slice("parent", "a", selected = c("a", "b"))))
+    expect_reproducible(filtered_data)
+    filtered_data$set_filter_state(teal_slices(teal_slice("child", "x", selected = c(1, 6))))
+    expect_reproducible(filtered_data)
+    testthat::expect_s3_class(shiny::isolate(filtered_data$get_data("child")), "grouped_df")
+    parent_grouped <- dplyr::group_by(dplyr::as_tibble(parent), a)
+    filtered_data <- FilteredData$new(list(parent = parent_grouped, child = child), join_keys = jk)
+    filtered_data$set_filter_state(teal_slices(
+      teal_slice(dataname = "parent", id = "custom", title = "first in group", expr = "id == min(id)"),
+      teal_slice("child", "x", selected = c(1, 6))
+    ))
+    expect_reproducible(filtered_data)
+  })
+
+  testthat::it("raise the error of the generated code when the keys cannot be joined", {
+    child_chr <- transform(child, pid = as.character(pid))
+    filtered_data <- FilteredData$new(list(parent = parent, child = child_chr), join_keys = jk)
+    testthat::expect_error(shiny::isolate(filtered_data$get_data("child")), "Filter call execution failed")
+  })
+
+  testthat::it("join the dataset only once per change of the parent filter, on the keys only", {
+    filtered_data <- FilteredData$new(list(parent = parent, child = child), join_keys = jk)
+    joins <- local_record_calls("semi_join", function(x, ...) colnames(x))
+    change_child_filter <- function() {
+      for (upper in 4:6) {
+        filtered_data$set_filter_state(teal_slices(teal_slice("child", "x", selected = c(1, upper))))
+        shiny::isolate(filtered_data$get_data("child"))
+      }
+    }
+
+    shiny::isolate(filtered_data$get_data("child"))
+    testthat::expect_length(joins$args, 1L)
+    change_child_filter()
+    testthat::expect_length(joins$args, 1L)
+
+    filtered_data$set_filter_state(teal_slices(teal_slice("parent", "a", selected = c("a", "b"))))
+    shiny::isolate(filtered_data$get_data("child"))
+    testthat::expect_length(joins$args, 2L)
+    change_child_filter()
+    testthat::expect_length(joins$args, 2L)
+
+    testthat::expect_false(any(vapply(joins$args, function(x) "x" %in% x, logical(1))))
+    expect_reproducible(filtered_data)
+  })
+
+  testthat::it("evaluate each filter condition once, also for the filter counts", {
+    filtered_data <- FilteredData$new(list(parent = parent, child = child), join_keys = jk)
+    filtered_data$set_filter_state(teal_slices(
+      teal_slice("child", "x", selected = c(2, 8), keep_na = FALSE),
+      teal_slice("child", "cid", selected = c(1, 9))
+    ))
+    conditions <- local_record_calls("mutate", function(.data, ...) {
+      quosures <- rlang::enquos(...)
+      vapply(quosures[startsWith(names(quosures), ".teal_slice_condition")], rlang::quo_text, character(1))
+    })
+    # Conditions on the child columns only.
+    evaluated <- function() grep("\\b(x|cid)\\b", unlist(conditions$args), value = TRUE)
+
+    shiny::isolate(filtered_data$get_data("child"))
+    testthat::expect_true(any(grepl("\\bx\\b", evaluated())) && any(grepl("cid", evaluated())))
+    n_evaluated <- length(evaluated())
+    get_filtered_except(filtered_data, "child", "child x")
+    get_filtered_except(filtered_data, "child", "child cid")
+    testthat::expect_length(evaluated(), n_evaluated)
+
+    filtered_data$set_filter_state(teal_slices(teal_slice("child", "cid", selected = c(2, 9))))
+    shiny::isolate(filtered_data$get_data("child"))
+    new_conditions <- evaluated()[-seq_len(n_evaluated)]
+    testthat::expect_gt(length(new_conditions), 0L)
+    testthat::expect_true(all(grepl("cid", new_conditions)))
+
+    n_evaluated <- length(evaluated())
+    filtered_data$set_filter_state(teal_slices(teal_slice("parent", "a", selected = c("a", "b"))))
+    shiny::isolate(filtered_data$get_data("child"))
+    testthat::expect_length(evaluated(), n_evaluated)
+    expect_reproducible(filtered_data)
+  })
+
+  testthat::it("are not recalculated when only a sibling dataset is filtered", {
+    filtered_data <- FilteredData$new(list(parent = parent, child = child, sibling = sibling), join_keys = jk)
+    filtered_data$set_filter_state(teal_slices(
+      teal_slice("parent", "a", selected = c("a", "b", "c")),
+      teal_slice("sibling", "z", selected = c(2, 8))
+    ))
+    shiny::isolate(filtered_data$get_data("sibling"))
+    joins <- local_record_calls("semi_join")
+    conditions <- local_record_calls("mutate")
+    slices <- local_record_calls("dplyr_row_slice")
+
+    filtered_data$set_filter_state(teal_slices(teal_slice("child", "x", selected = c(2, 6))))
+    shiny::isolate(filtered_data$get_data("sibling"))
+    testthat::expect_length(c(joins$args, conditions$args, slices$args), 0L)
+
+    shiny::isolate(filtered_data$get_data("child"))
+    testthat::expect_gt(length(c(joins$args, conditions$args, slices$args)), 0L)
+    expect_reproducible(filtered_data)
+  })
+})
+
 # get_filter_state ----
 testthat::test_that("get_filter_state returns `teal_slices` with features identical to those in input", {
   datasets <- FilteredData$new(list(iris = iris, mtcars = mtcars))
