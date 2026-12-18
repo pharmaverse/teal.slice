@@ -520,7 +520,7 @@ FilteredDataset <- R6::R6Class( # nolint
         needed <- private$filter_varnames(sid)
         for (entry in private$filtering_cache) {
           if (identical(entry$call, filter_call) && identical(entry$parent_keys, parent_keys) &&
-            all(needed %in% names(entry$data))) {
+                all(needed %in% names(entry$data))) {
             return(entry$data)
           }
         }
