@@ -296,7 +296,10 @@ LogicalFilterState <- R6::R6Class( # nolint
           # this observer is needed in the situation when teal_slice$selected has been
           # changed directly by the api - then it's needed to rerender UI element
           # to show relevant values
-          non_missing_values <- reactive(Filter(Negate(is.na), private$x_reactive()))
+          non_missing_values <- reactive({
+            x <- private$x_reactive()
+            x[!is.na(x)]
+          })
           output$trigger_visible <- renderUI({
             logger::log_debug("LogicalFilterState$server@1 updating count labels, id: { private$get_id() }")
 
