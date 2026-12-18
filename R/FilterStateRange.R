@@ -178,11 +178,10 @@ RangeFilterState <- R6::R6Class( # nolint
           if (!is.null(private$x_reactive())) sum(is.infinite(private$x_reactive()))
         )
         private$inf_count <- sum(is.infinite(x))
-        x <- private$x()
         private$plot_data <- list(
           type = "histogram",
           nbinsx = 50,
-          x = x[is.finite(x)],
+          x = private$x[is.finite(private$x)],
           color = I(fetch_bs_color("secondary")),
           alpha = 0.2,
           bingroup = 1,
