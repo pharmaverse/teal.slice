@@ -149,11 +149,14 @@ flag specifying whether to include anchored filter states.}
 \if{html}{\out{<a id="method-FilteredDataset-get_call"></a>}}
 \if{latex}{\out{\hypertarget{method-FilteredDataset-get_call}{}}}
 \subsection{\code{FilteredDataset$get_call()}}{
-  Gets a filter expression.
+  Gets the R code that applies the current filters to this dataset.
 
-This function returns filter calls equivalent to selected items
-within each of \code{filter_states}. Configuration of the calls is constant and
-depends on \code{filter_states} type and order which are set during initialization.
+Collects the filter call from each of the dataset's \code{FilterStates}
+objects (one for a \code{data.frame}, one per component for a
+\code{MultiAssayExperiment}) and returns them as a list, in the order the
+\code{FilterStates} objects were set up when this object was initialized.
+Evaluating the calls in order reproduces the filtered dataset; filters
+with nothing selected contribute no call.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{FilteredDataset$get_call(sid = "")}
@@ -163,13 +166,15 @@ depends on \code{filter_states} type and order which are set during initializati
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{sid}}{(\code{character})
-when specified, the method returns code containing conditions calls of
-\code{FilterState} objects with \code{sid} different to this \code{sid} argument.}
+Optional filter identifier to leave out: when given, filters whose
+\code{sid} matches this value are excluded from the returned calls, so the
+result applies every other filter but not that one. The default (\code{""})
+excludes nothing.}
     }
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    Either a \code{list} of filter \code{call}s, or \code{NULL}.
+    A \code{list} of filter \code{call}s, or \code{NULL} when no filter is active.
   }
 }
 

@@ -12,6 +12,7 @@
 
 ### Miscellaneous
 
+* Improved the documentation of `FilteredDataset$get_call()` (#543).
 * teal.slice has moved to the pharmaverse GitHub organisation: https://github.com/pharmaverse/teal.slice.
 * Appsilon becomes a core contributor and joins F. Hoffmann-La Roche AG as a copyright holder of teal.slice, working alongside the wider contributor community.
 
