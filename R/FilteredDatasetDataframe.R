@@ -35,7 +35,7 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
   classname = "DataframeFilteredDataset",
   inherit = FilteredDataset,
 
-  # public fields ----
+  # public ----
   public = list(
     #' @description
     #' Initializes this `DataframeFilteredDataset` object.
@@ -277,8 +277,9 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
     }
   ),
 
-  # private fields ----
+  # private ----
   private = list(
+    ## attributes ----
     parent_name = character(0),
     join_keys = character(0)
   )
