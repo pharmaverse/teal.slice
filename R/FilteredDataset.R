@@ -108,17 +108,22 @@ FilteredDataset <- R6::R6Class( # nolint
 
     # getters ----
     #' @description
-    #' Gets a filter expression.
+    #' Gets the R code that applies the current filters to this dataset.
     #'
-    #' This function returns filter calls equivalent to selected items
-    #' within each of `filter_states`. Configuration of the calls is constant and
-    #' depends on `filter_states` type and order which are set during initialization.
+    #' Collects the filter call from each `FilterStates` object of the
+    #' dataset (one for a `data.frame`, one per component for a
+    #' `MultiAssayExperiment`) and returns them as a list, in the order the
+    #' `FilterStates` objects were set up when this object was initialized.
+    #' Evaluating the calls in order reproduces the filtered dataset; filters
+    #' with nothing selected contribute no call.
     #'
     #' @param sid (`character`)
-    #'  when specified, the method returns code containing conditions calls of
-    #'  `FilterState` objects with `sid` different to this `sid` argument.
+    #'  Optional filter identifier to leave out: when given, filters whose
+    #'  `sid` matches this value are excluded from the returned calls, so the
+    #'  result applies every other filter but not that one. The default (`""`)
+    #'  excludes nothing.
     #'
-    #' @return Either a `list` of filter `call`s, or `NULL`.
+    #' @return A `list` of filter `call`s, or `NULL` when no filter is active.
     get_call = function(sid = "") {
       filter_call <- Filter(
         f = Negate(is.null),
