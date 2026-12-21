@@ -45,7 +45,7 @@
 #' For filters referring to `colData` no extra arguments are needed.
 #' If a filter state is created for an experiment, that experiment name must be specified in the `experiment` argument.
 #' Furthermore, to specify filter for an `SummarizedExperiment` one must also set `arg`
-#' (`"subset"`  or `"select"`, arguments in the [subset()] function for `SummarizedExperiment`)
+#' (`"subset"`  or `"select"`, arguments in the [subset()][base::subset] function for `SummarizedExperiment`)
 #' in order to determine whether the filter refers to the `SE`'s `rowData` or `colData`.
 #'
 #' @param dataname (`character(1)`) name of data set
