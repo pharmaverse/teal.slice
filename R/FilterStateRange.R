@@ -226,8 +226,8 @@ RangeFilterState <- R6::R6Class( # nolint
           )
         })
         private$plot_filtered <- reactive({
-          x_filtered <- private$x_reactive()
-          finite_values <- x_filtered[is.finite(x_filtered)]
+          x <- private$x_reactive()
+          finite_values <- x[is.finite(x)]
           if (length(finite_values)) {
             c(
               histogram_bins(finite_values, private$plot_breaks),

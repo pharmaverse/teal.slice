@@ -441,8 +441,8 @@ ChoicesFilterState <- R6::R6Class( # nolint
           #  and if the reactive changes - reactive triggers only if the output is visible.
           # 2. We want to trigger change of the labels only if reactive count changes (not underlying data)
           non_missing_values <- reactive({
-            x_filtered <- private$x_reactive()
-            x_filtered[!is.na(x_filtered)]
+            x <- private$x_reactive()
+            x[!is.na(x)]
           })
           output$trigger_visible <- renderUI({
             logger::log_debug("ChoicesFilterState$server_inputs@1 updating count labels, id: { private$get_id() }")
@@ -488,7 +488,10 @@ ChoicesFilterState <- R6::R6Class( # nolint
               eventExpr = input$selection,
               handlerExpr = {
                 logger::log_debug("ChoicesFilterState$server_inputs@2 changed selection, id: { private$get_id() }")
-                private$set_selected(input$selection)
+                # Different order (user selection vs object) does not change the filter state and object wins.
+                if (!setequal(input$selection, private$get_selected())) {
+                  private$set_selected(input$selection)
+                }
               }
             )
           } else {
@@ -501,7 +504,7 @@ ChoicesFilterState <- R6::R6Class( # nolint
                   logger::log_debug("ChoicesFilterState$server_inputs@2 changed selection, id: { private$get_id() }")
 
                   if (length(input$selection) != 1 && !private$is_multiple()) {
-                    # In optionalSelectInput user is able to select mutliple options.
+                    # In optionalSelectInput user is able to select multiple options.
                     # But if FilterState is not multiple we should prevent this selection to be processed further.
                     # This is why notification is thrown and dropdown is changed back to latest selected.
                     showNotification(paste(
@@ -513,8 +516,10 @@ ChoicesFilterState <- R6::R6Class( # nolint
                       selected = private$get_selected()
                     )
                   }
-
-                  private$set_selected(input$selection)
+                  # Different order (user selection vs object) does not change the filter state and object wins.
+                  if (!setequal(input$selection, private$get_selected())) {
+                    private$set_selected(input$selection)
+                  }
                 }
               }
             )

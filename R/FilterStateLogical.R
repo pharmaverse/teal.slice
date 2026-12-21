@@ -297,8 +297,8 @@ LogicalFilterState <- R6::R6Class( # nolint
           # changed directly by the api - then it's needed to rerender UI element
           # to show relevant values
           non_missing_values <- reactive({
-            x_filtered <- private$x_reactive()
-            x_filtered[!is.na(x_filtered)]
+            x <- private$x_reactive()
+            x[!is.na(x)]
           })
           output$trigger_visible <- renderUI({
             logger::log_debug("LogicalFilterState$server@1 updating count labels, id: { private$get_id() }")
@@ -356,7 +356,10 @@ LogicalFilterState <- R6::R6Class( # nolint
               if (is.null(selection_state)) {
                 selection_state <- logical(0)
               }
-              private$set_selected(selection_state)
+              # Different order (user selection vs object) does not change the filter state and object wins.
+              if (!setequal(selection_state, private$get_selected())) {
+                private$set_selected(selection_state)
+              }
             }
           )
 
