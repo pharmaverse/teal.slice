@@ -61,3 +61,30 @@ testthat::describe("filter card count labels", {
     testthat::expect_false(keep_na_hidden(app_driver, "Petal"))
   })
 })
+
+# text of the keep-NA count label of the card of `varname`
+keep_na_label <- function(app_driver, varname) {
+  app_driver$get_js(sprintf(
+    "[...document.querySelectorAll('.teal-slice.filter-card')].find(c => c.id.includes('%s'))
+      .querySelector('[id$=\"keep_na-count_label\"]').textContent.trim()",
+    varname
+  ))
+}
+
+testthat::describe("a collapsed filter card", {
+  it("shows the counts updated by other filters when it is expanded again", {
+    app_driver <- local_visibility_app_driver()
+    open_card(app_driver, "Sepal")
+    testthat::expect_match(keep_na_label(app_driver, "Sepal"), "(5/5)", fixed = TRUE)
+    open_card(app_driver, "Petal") # collapses Sepal
+    testthat::expect_true(keep_na_hidden(app_driver, "Sepal"))
+    # keep only the rows with a known Petal.Length: the 5 rows with NA Sepal.Length are among those removed
+    app_driver$run_js(
+      "[...document.querySelectorAll('.teal-slice.filter-card')].find(c => c.id.includes('Petal'))
+        .querySelector('[id$=\"keep_na-value\"]').click();"
+    )
+    app_driver$wait_for_idle()
+    open_card(app_driver, "Sepal")
+    testthat::expect_match(keep_na_label(app_driver, "Sepal"), "(0/5)", fixed = TRUE)
+  })
+})
