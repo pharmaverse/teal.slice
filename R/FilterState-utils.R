@@ -259,6 +259,26 @@ fetch_bs_color <- function(color, alpha = NULL) {
     checkmate::check_string(alpha, pattern = "[0-9a-f]{2}", null.ok = TRUE)
   )
 
+  # the theme colors depend only on the installed bslib, so they are read once per R session
+  if (is.null(.bs_colors$colors)) .bs_colors$colors <- read_bs_theme_colors()
+  color_specification <- .bs_colors$colors
+  checkmate::assert_choice(color, names(color_specification))
+
+  if (!is.null(alpha)) {
+    if (is.numeric(alpha)) alpha <- as.hexmode(ceiling(255 * alpha))
+  }
+
+  paste0(color_specification[color], alpha)
+}
+
+# Cache of the default Bootstrap theme colors, filled by `fetch_bs_color()`.
+.bs_colors <- new.env(parent = emptyenv())
+
+# Reads the theme colors of the default `bslib` theme.
+# Building the theme and reading its `scss` file takes about 0.2 s, so `fetch_bs_color()` caches the result.
+# @return Named `character` of hexadecimal colors, named by color, e.g. `primary`.
+# @keywords internal
+read_bs_theme_colors <- function() {
   # locate file that describes the current theme
   sass_file <- if (utils::packageVersion("bslib") < as.package_version("0.5.1.9000")) {
     bslib::bs_theme()[["layers"]][[2]][["defaults"]][[1]]
@@ -276,9 +296,6 @@ fetch_bs_color <- function(color, alpha = NULL) {
   # extract colors names
   color_names <- sub("(\\$)(\\w.+)(:.+)", "\\2", color_definitions)
 
-  # verify that an available color was requested
-  checkmate::assert_choice(color, color_names)
-
   # extract color references
   color_references <- sub("(\\$)(\\w.+)(:\\s.+\\$)(\\w.+)(\\s.+)", "\\4", color_definitions)
 
@@ -290,9 +307,5 @@ fetch_bs_color <- function(color, alpha = NULL) {
     code
   }, character(1L))
 
-  if (!is.null(alpha)) {
-    if (is.numeric(alpha)) alpha <- as.hexmode(ceiling(255 * alpha))
-  }
-
-  paste0(color_specification[color], alpha)
+  color_specification
 }

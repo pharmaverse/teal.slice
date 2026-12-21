@@ -236,3 +236,122 @@ testthat::test_that("get_call returns a list of `<-` calls or NULL", {
 
   checkmate::expect_list(shiny::isolate(filtered_dataset$get_call()), types = "<-")
 })
+
+
+# filtering cache ----
+testthat::describe("data filtered for the counts of a filter card", {
+  # counts the evaluated filter calls
+  local_count_evals <- function(envir = parent.frame()) {
+    n <- new.env()
+    n$evals <- 0L
+    orig <- eval_expr_with_msg
+    testthat::local_mocked_bindings(
+      eval_expr_with_msg = function(expr, env) {
+        n$evals <- n$evals + 1L
+        orig(expr, env)
+      },
+      .env = envir
+    )
+    n
+  }
+  slices <- function(species = NULL) {
+    teal_slices(
+      teal_slice(dataname = "iris", varname = "Species", selected = species),
+      teal_slice(dataname = "iris", varname = "Sepal.Length", selected = c(5, 7))
+    )
+  }
+  filtered_for <- function(dataset, sid) {
+    shiny::isolate(dataset$.__enclos_env__$private$data_filtered_fun(sid))
+  }
+
+  it("reuses the filtered data when the card's own filter is inactive", {
+    n <- local_count_evals()
+    dataset <- DataframeFilteredDataset$new(dataset = iris, dataname = "iris")
+    dataset$set_filter_state(slices())
+    full <- filtered_for(dataset, "")
+    testthat::expect_identical(n$evals, 1L)
+    card <- filtered_for(dataset, "iris Species")
+    testthat::expect_identical(n$evals, 1L)
+    testthat::expect_identical(card$Species, full$Species)
+  })
+
+  it("reuses the previous filtered data when the card starts filtering", {
+    n <- local_count_evals()
+    dataset <- DataframeFilteredDataset$new(dataset = iris, dataname = "iris")
+    dataset$set_filter_state(slices())
+    before <- filtered_for(dataset, "")
+    dataset$set_filter_state(slices(species = "setosa"))
+    after <- filtered_for(dataset, "")
+    testthat::expect_identical(n$evals, 2L)
+    testthat::expect_true(all(after$Species == "setosa"))
+    card <- filtered_for(dataset, "iris Species")
+    testthat::expect_identical(n$evals, 2L)
+    testthat::expect_identical(card$Species, before$Species)
+  })
+
+  it("evaluates a call that was not evaluated before", {
+    n <- local_count_evals()
+    dataset <- DataframeFilteredDataset$new(dataset = iris, dataname = "iris")
+    dataset$set_filter_state(slices(species = "setosa"))
+    filtered_for(dataset, "")
+    card <- filtered_for(dataset, "iris Species")
+    testthat::expect_identical(n$evals, 2L)
+    testthat::expect_identical(
+      nrow(card),
+      sum(iris$Sepal.Length >= 5 & iris$Sepal.Length <= 7)
+    )
+  })
+
+  it("keeps only the columns of the filter variables", {
+    dataset <- DataframeFilteredDataset$new(dataset = iris, dataname = "iris")
+    dataset$set_filter_state(slices())
+    full <- filtered_for(dataset, "")
+    testthat::expect_identical(names(full), names(iris))
+    cache <- dataset$.__enclos_env__$private$filtering_cache
+    testthat::expect_length(cache, 1L)
+    testthat::expect_setequal(names(cache[[1]]$data), c("Species", "Sepal.Length"))
+    testthat::expect_identical(filtered_for(dataset, "iris Species"), cache[[1]]$data)
+  })
+
+  it("reads the column of a filter added after the result was kept", {
+    n <- local_count_evals()
+    dataset <- DataframeFilteredDataset$new(dataset = iris, dataname = "iris")
+    dataset$set_filter_state(slices())
+    filtered_for(dataset, "")
+    # an inactive filter does not change the call, but its column was not kept
+    dataset$set_filter_state(teal_slices(teal_slice(dataname = "iris", varname = "Petal.Width")))
+    card <- filtered_for(dataset, "iris Petal.Width")
+    testthat::expect_identical(n$evals, 2L)
+    testthat::expect_true("Petal.Width" %in% names(card))
+    cache <- dataset$.__enclos_env__$private$filtering_cache
+    testthat::expect_setequal(names(cache[[1]]$data), c("Species", "Sepal.Length", "Petal.Width"))
+  })
+
+  it("keeps at most two results", {
+    dataset <- DataframeFilteredDataset$new(dataset = iris, dataname = "iris")
+    for (sp in c("setosa", "versicolor", "virginica")) {
+      dataset$set_filter_state(slices(species = sp))
+      filtered_for(dataset, "")
+    }
+    testthat::expect_length(dataset$.__enclos_env__$private$filtering_cache, 2L)
+  })
+
+  it("evaluates the call again when the join keys of the parent data change", {
+    n <- local_count_evals()
+    adsl <- data.frame(USUBJID = sprintf("S%02d", 1:10), SEX = rep(c("F", "M"), 5))
+    adae <- data.frame(USUBJID = rep(adsl$USUBJID, each = 2), AESEV = rep(c("MILD", "SEVERE"), 10))
+    parent <- shiny::reactiveVal(adsl)
+    dataset <- DataframeFilteredDataset$new(
+      dataset = adae, dataname = "ADAE", parent_name = "ADSL", parent = parent,
+      join_keys = c(USUBJID = "USUBJID")
+    )
+    dataset$set_filter_state(teal_slices(teal_slice(dataname = "ADAE", varname = "AESEV")))
+    filtered_for(dataset, "")
+    filtered_for(dataset, "ADAE AESEV")
+    testthat::expect_identical(n$evals, 1L)
+    parent(adsl[adsl$SEX == "F", ])
+    card <- filtered_for(dataset, "ADAE AESEV")
+    testthat::expect_identical(n$evals, 2L)
+    testthat::expect_identical(nrow(card), 10L)
+  })
+})

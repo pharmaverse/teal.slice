@@ -364,3 +364,18 @@
 .teal-slice .accordion-body {
   padding: 0;
 }
+
+/*
+ * The empty `trigger_visible` outputs of a filter card run the count labels only while the card is
+ * expanded (shiny suspends hidden outputs). Shiny notices that an output was hidden or shown when its
+ * size changes; an empty inline output is always 0 x 0, so collapsing the card often went unnoticed
+ * and the counts of collapsed cards were still recomputed after every filter change.
+ * A 1 x 1 px box makes the change visible to shiny without changing the layout.
+ */
+.teal-slice.filter-card .shiny-html-output[id$="trigger_visible"] {
+  display: inline-block;
+  width: 1px;
+  height: 1px;
+  margin-right: -1px;
+  vertical-align: top;
+}

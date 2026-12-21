@@ -85,12 +85,16 @@ DataframeFilteredDataset <- R6::R6Class( # nolint
           } else {
             logger::log_debug("filtering data dataname: { dataname }")
           }
-          env <- new.env(parent = parent.env(globalenv()))
-          env[[dataname]] <- private$dataset
-          env[[parent_name]] <- parent()
           filter_call <- self$get_call(sid)
-          eval_expr_with_msg(filter_call, env)
-          get(x = dataname, envir = env)
+          parent_data <- parent()
+          parent_keys <- parent_data[, unname(private$join_keys), drop = FALSE]
+          private$cached_filtering(filter_call, sid, parent_keys, function() {
+            env <- new.env(parent = parent.env(globalenv()))
+            env[[dataname]] <- private$dataset
+            env[[parent_name]] <- parent_data
+            eval_expr_with_msg(filter_call, env)
+            get(x = dataname, envir = env)
+          })
         }
       }
 

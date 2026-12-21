@@ -400,3 +400,50 @@ testthat::test_that("private$get_pretty_range_step returns pretty step size", {
   step <- filter_state$test_get_pretty_range_step(pretty_mpg)
   testthat::expect_identical(step, 0.2)
 })
+
+
+# histogram bins ----
+testthat::describe("histogram of the range filter card", {
+  it("counts every finite value once in shared breaks", {
+    x <- c(stats::rnorm(1000), 10)
+    breaks <- histogram_breaks(x)
+    bins <- histogram_bins(x, breaks)
+    testthat::expect_identical(sum(bins$y), length(x))
+    testthat::expect_length(bins$x, length(breaks) - 1L)
+    testthat::expect_equal(bins$width, diff(breaks))
+    testthat::expect_identical(bins$y, as.integer(table(cut(x, breaks, right = FALSE, include.lowest = TRUE))))
+  })
+
+  it("handles a single unique value", {
+    bins <- histogram_bins(c(3, 3), histogram_breaks(c(3, 3)))
+    testthat::expect_identical(sum(bins$y), 2L)
+  })
+
+  it("keeps the class of Date values for the bin midpoints", {
+    x <- as.Date("2024-01-01") + 0:99
+    bins <- histogram_bins(x, histogram_breaks(x))
+    testthat::expect_s3_class(bins$x, "Date")
+    testthat::expect_null(bins$width)
+    testthat::expect_identical(sum(bins$y), 100L)
+  })
+
+  it("sends bin counts, not the values, to the browser", {
+    filter_state <- RangeFilterState$new(
+      x = stats::rnorm(1e4),
+      slice = teal_slice(dataname = "data", varname = "variable")
+    )
+    plot_data <- filter_state$.__enclos_env__$private$plot_data
+    testthat::expect_identical(plot_data$type, "bar")
+    testthat::expect_lte(length(plot_data$y), 100L)
+    testthat::expect_identical(sum(plot_data$y), 1e4L)
+  })
+})
+
+testthat::describe("fetch_bs_color", {
+  it("returns the same colors from its cache", {
+    first <- fetch_bs_color("primary")
+    testthat::expect_match(first, "^#[0-9a-fA-F]{6}$")
+    testthat::expect_identical(fetch_bs_color("primary"), first)
+    testthat::expect_identical(fetch_bs_color("primary", alpha = 0.5), paste0(first, "80"))
+  })
+})
