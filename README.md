@@ -2,9 +2,9 @@
 
 <!-- start badges -->
 [![CRAN Version](https://www.r-pkg.org/badges/version/teal.slice?color=green)](https://cran.r-project.org/package=teal.slice)
-[![Total Downloads](http://cranlogs.r-pkg.org/badges/grand-total/teal.slice?color=green)](https://cran.r-project.org/package=teal.slice)
-[![Last Month Downloads](http://cranlogs.r-pkg.org/badges/last-month/teal.slice?color=green)](https://cran.r-project.org/package=teal.slice)
-[![Last Week Downloads](http://cranlogs.r-pkg.org/badges/last-week/teal.slice?color=green)](https://cran.r-project.org/package=teal.slice)
+[![Total Downloads](https://cranlogs.r-pkg.org/badges/grand-total/teal.slice?color=green)](https://cran.r-project.org/package=teal.slice)
+[![Last Month Downloads](https://cranlogs.r-pkg.org/badges/last-month/teal.slice?color=green)](https://cran.r-project.org/package=teal.slice)
+[![Last Week Downloads](https://cranlogs.r-pkg.org/badges/last-week/teal.slice?color=green)](https://cran.r-project.org/package=teal.slice)
 
 [![Check 🛠](https://github.com/pharmaverse/teal.slice/actions/workflows/check.yaml/badge.svg)](https://pharmaverse.github.io/teal.slice/main/unit-test-report/)
 [![Docs 📚](https://github.com/pharmaverse/teal.slice/actions/workflows/docs.yaml/badge.svg)](https://pharmaverse.github.io/teal.slice/)
@@ -30,7 +30,7 @@
 * a method returning the code needed to slice the data in the desired way,
 * a set of `shiny` modules helping to acquire the desired slice of data using a `shiny` `GUI`.
 
-teal.slice is developed by [Roche](https://roche.com), [Appsilon](https://www.appsilon.com), and the wider open-source community. [Roche](https://roche.com) and [Appsilon](https://www.appsilon.com) are copyright holders of the project, which is hosted in the [pharmaverse](https://pharmaverse.org) GitHub organisation.
+teal.slice is developed by [Roche](https://www.roche.com), [Appsilon](https://www.appsilon.com), and the wider open-source community. [Roche](https://www.roche.com) and [Appsilon](https://www.appsilon.com) are copyright holders of the project, which is hosted in the [pharmaverse](https://pharmaverse.org) GitHub organisation.
 
 ## Installation
 
@@ -57,4 +57,4 @@ If you encounter a bug or have a feature request, please file an issue. For ques
 
 ## Acknowledgment
 
-teal.slice was created at [Roche](https://roche.com) and is developed together with [Appsilon](https://www.appsilon.com) and the wider open-source community. Thank you to everyone who has contributed code, reported an issue, improved the documentation, or built a module. To get involved, explore the [open issues](https://github.com/pharmaverse/teal.slice/issues) or join the #teal channel in the [pharmaverse Slack](https://pharmaverse.slack.com/).
+teal.slice was created at [Roche](https://www.roche.com) and is developed together with [Appsilon](https://www.appsilon.com) and the wider open-source community. Thank you to everyone who has contributed code, reported an issue, improved the documentation, or built a module. To get involved, explore the [open issues](https://github.com/pharmaverse/teal.slice/issues) or join the #teal channel in the [pharmaverse Slack](https://pharmaverse.slack.com/).

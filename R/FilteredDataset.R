@@ -110,8 +110,8 @@ FilteredDataset <- R6::R6Class( # nolint
     #' @description
     #' Gets the R code that applies the current filters to this dataset.
     #'
-    #' Collects the filter call from each of the dataset's `FilterStates`
-    #' objects (one for a `data.frame`, one per component for a
+    #' Collects the filter call from each `FilterStates` object of the
+    #' dataset (one for a `data.frame`, one per component for a
     #' `MultiAssayExperiment`) and returns them as a list, in the order the
     #' `FilterStates` objects were set up when this object was initialized.
     #' Evaluating the calls in order reproduces the filtered dataset; filters

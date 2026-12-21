@@ -151,8 +151,8 @@ flag specifying whether to include anchored filter states.}
 \subsection{\code{FilteredDataset$get_call()}}{
   Gets the R code that applies the current filters to this dataset.
 
-Collects the filter call from each of the dataset's \code{FilterStates}
-objects (one for a \code{data.frame}, one per component for a
+Collects the filter call from each \code{FilterStates} object of the
+dataset (one for a \code{data.frame}, one per component for a
 \code{MultiAssayExperiment}) and returns them as a list, in the order the
 \code{FilterStates} objects were set up when this object was initialized.
 Evaluating the calls in order reproduces the filtered dataset; filters
