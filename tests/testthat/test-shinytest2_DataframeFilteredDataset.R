@@ -232,12 +232,14 @@ testthat::test_that("Expanding a card shows filter choices.", {
     teal_slice(dataname = "mtcars", varname = "mpg", selected = c(20.0, 25.0))
   )
 
-  select_4_cyl <- "#filter_panel-active-mtcars-filter-4_cyl  > div.filter-card-header"
+  select_4_cyl <- "#filter_panel-active-mtcars-filter-4_cyl > div.filter-card-header"
+  expect_visible(select_4_cyl, app_driver)
   app_driver$click(selector = select_4_cyl)
   app_driver$wait_for_idle(default_idle_duration * 8)
   expect_not_existing(app_driver, "#filter_panel-active-mtcars-filter-4_cyl-body")
 
   select_mpg <- "#filter_panel-active-mtcars-filter-mtcars_mpg > div.filter-card-header"
+  expect_visible(select_mpg, app_driver)
   app_driver$click(selector = select_mpg)
   app_driver$wait_for_idle(default_idle_duration * 8)
   expect_existing(app_driver, "#filter_panel-active-mtcars-filter-mtcars_mpg-body")

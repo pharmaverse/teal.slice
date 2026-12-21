@@ -35,6 +35,17 @@ testthat::test_that("constructor raises warning when selected is not sorted", {
   )
 })
 
+testthat::test_that("constructor resets selected to the full range when selected is not sorted", {
+  filter_state <- testthat::expect_warning(
+    DatetimeFilterState$new(
+      posixct,
+      slice = teal_slice(dataname = "data", varname = "variable", selected = posixct[c(10, 1)])
+    ),
+    "is set after"
+  )
+  testthat::expect_equal(shiny::isolate(filter_state$get_state()$selected), range(posixct))
+})
+
 testthat::test_that("constructor raises error when selection is not Datetime or coercible", {
   testthat::expect_error(
     DatetimeFilterState$new(

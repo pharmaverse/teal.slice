@@ -82,8 +82,8 @@
 #' @seealso
 #' - [`teal_slice`] for creating constituent elements of `teal_slices`
 #' - `teal::slices_store` for robust utilities for saving and loading `teal_slices` in `JSON` format
-#' - [`is.teal_slices`], [`as.teal_slices`], [`as.list.teal_slices`], [`[.teal_slices`], [`c.teal_slices`]
-#' [`print.teal_slices`], [`format.teal_slices`]
+#' - [`is.teal_slices`], [`as.teal_slices`], [`as.list.teal_slices`], [`[.teal_slices`][teal_slices-utilities],
+#'  [`c.teal_slices`], [`print.teal_slices`], [`format.teal_slices`]
 #'
 #' @export
 #'
