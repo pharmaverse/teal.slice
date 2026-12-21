@@ -82,8 +82,8 @@ for one data set in one `teal_slices`.
 - [`is.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md),
   [`as.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md),
   [`as.list.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md),
-  \[`[.teal_slices`\],
-  [`c.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md)
+  [`[.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md),
+  [`c.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md),
   [`print.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md),
   [`format.teal_slices`](https://pharmaverse.github.io/teal.slice/reference/teal_slices-utilities.md)
 

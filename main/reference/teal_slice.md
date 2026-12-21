@@ -159,7 +159,7 @@ filter state is created for an experiment, that experiment name must be
 specified in the `experiment` argument. Furthermore, to specify filter
 for an `SummarizedExperiment` one must also set `arg` (`"subset"` or
 `"select"`, arguments in the
-[`subset()`](https://rdrr.io/r/base/subset.html) function for
+[subset()](https://rdrr.io/r/base/subset.html) function for
 `SummarizedExperiment`) in order to determine whether the filter refers
 to the `SE`'s `rowData` or `colData`.
 
