@@ -3,6 +3,7 @@
 ### Enhancements
 
 * The filter overview computes the unfiltered observation and subject counts once per dataset (#700).
+* Vectorize state handling for filters on numeric and date vectors (#715). 
 
 ### Bug fixes
 
